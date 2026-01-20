@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# claude-start - Smart Claude Code launcher
+# Detects venv, initiative context, and custom system prompts
+#
+
+BLUE='\033[0;34m'
+GREEN='\033[0;32m'
+NC='\033[0m'
+
+log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+log_success() { echo -e "${GREEN}[OK]${NC} $1"; }
+
+# Activate venv if found
+activate_venv() {
+    for venv in ".venv" "venv" "env"; do
+        if [ -f "$venv/bin/activate" ]; then
+            source "$venv/bin/activate"
+            log_success "Activated $venv"
+            return 0
+        fi
+    done
+}
+
+# Check if in initiative directory
+is_initiative_dir() {
+    [[ -f "plan.md" && -f "status.yaml" && -f "session.yaml" ]]
+}
+
+main() {
+    activate_venv || true
+
+    local startup_cmd=".claude/commands/startup.md"
+    local system_prompt=".claude/system-prompt.txt"
+    local claude_args=("$@")
+
+    # Add system prompt if found
+    if [ -f "$system_prompt" ]; then
+        log_info "Found system-prompt.txt"
+        claude_args=("--append-system-prompt" "$(cat "$system_prompt")" "${claude_args[@]}")
+    fi
+
+    # Initiative directory: auto-prompt to read context files
+    if is_initiative_dir; then
+        log_info "Detected initiative directory"
+        claude "${claude_args[@]}" "Read plan.md, status.yaml, and session.yaml. Summarize the current status and what needs to be done next."
+    # Startup command exists: use it as initial prompt
+    elif [ -f "$startup_cmd" ]; then
+        log_info "Found startup.md"
+        claude "${claude_args[@]}" "$(cat "$startup_cmd")"
+    # Plain claude
+    else
+        claude "${claude_args[@]}"
+    fi
+}
+
+main "$@"

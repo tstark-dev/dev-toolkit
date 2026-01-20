@@ -1,0 +1,18 @@
+services:
+  {{CONTAINER_NAME}}:
+    build: .
+    container_name: {{CONTAINER_NAME}}
+    user: "1000:1000"
+    networks:
+      - proxy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  proxy:
+    external: true

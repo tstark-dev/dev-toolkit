@@ -1,0 +1,368 @@
+{
+  "test": {
+    "name": "test",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-14T08:31:08.597472Z",
+        "compose_file": "/home/tyler/projects/sandbox/test/docker-compose.dev.yml",
+        "network": null
+      }
+    }
+  },
+  "plex": {
+    "name": "plex",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 32400,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977349+00:00",
+        "compose_file": null,
+        "traefik_url": "https://plex.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.11",
+        "network": "host"
+      }
+    }
+  },
+  "node-red": {
+    "name": "node-red",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 1880,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977383+00:00",
+        "compose_file": null,
+        "traefik_url": "https://nr.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.11",
+        "network": "host"
+      }
+    }
+  },
+  "vllm": {
+    "name": "vllm",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_12",
+        "port": 8000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977398+00:00",
+        "compose_file": null,
+        "traefik_url": "https://vllm.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.12",
+        "network": "vllm_default"
+      }
+    }
+  },
+  "kokoro-tts": {
+    "name": "kokoro-tts",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_12",
+        "port": 8002,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977400+00:00",
+        "compose_file": null,
+        "traefik_url": "https://kokoro-tts.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.12",
+        "network": null
+      }
+    }
+  },
+  "health-api": {
+    "name": "health-api",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977401+00:00",
+        "compose_file": null,
+        "traefik_url": "https://health-api-dev.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.12",
+        "network": null
+      }
+    }
+  },
+  "faster-whisper": {
+    "name": "faster-whisper",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_12",
+        "port": 8001,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977403+00:00",
+        "compose_file": null,
+        "traefik_url": "https://faster-whisper.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.12",
+        "network": null
+      }
+    }
+  },
+  "comfyui": {
+    "name": "comfyui",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_12",
+        "port": 8003,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977405+00:00",
+        "compose_file": null,
+        "traefik_url": "https://comfyui.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.12",
+        "network": null
+      }
+    }
+  },
+  "homeassistant": {
+    "name": "homeassistant",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 8123,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977407+00:00",
+        "compose_file": null,
+        "traefik_url": "https://ha.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.11",
+        "network": "host"
+      }
+    }
+  },
+  "open-webui": {
+    "name": "open-webui",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 8080,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977387+00:00",
+        "compose_file": null,
+        "traefik_url": "https://oui.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "open-webui",
+        "network": "proxy"
+      }
+    }
+  },
+  "bitwarden": {
+    "name": "bitwarden",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 80,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977388+00:00",
+        "compose_file": null,
+        "traefik_url": "https://bw.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "bitwarden",
+        "network": "proxy"
+      }
+    }
+  },
+  "media-management": {
+    "name": "media-management",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 8989,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977394+00:00",
+        "compose_file": null,
+        "traefik_url": "https://so.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "gluetun",
+        "network": "vpn"
+      }
+    }
+  },
+  "authelia": {
+    "name": "authelia",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 9091,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977395+00:00",
+        "compose_file": null,
+        "traefik_url": "https://auth.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "authelia",
+        "network": "proxy"
+      }
+    }
+  },
+  "docmost": {
+    "name": "docmost",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 3000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977397+00:00",
+        "compose_file": null,
+        "traefik_url": "https://docmost.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "docmost",
+        "network": "proxy"
+      }
+    }
+  },
+  "heimdall": {
+    "name": "heimdall",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 80,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977399+00:00",
+        "compose_file": null,
+        "traefik_url": "https://h.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "heimdall",
+        "network": "vpn,proxy"
+      }
+    }
+  },
+  "mkdocs": {
+    "name": "mkdocs",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 8000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977404+00:00",
+        "compose_file": null,
+        "traefik_url": "https://mkdocs.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "mkdocs",
+        "network": "proxy"
+      }
+    }
+  },
+  "synology": {
+    "name": "synology",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": null,
+        "port": 5006,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977410+00:00",
+        "compose_file": null,
+        "traefik_url": "https://nas-api.local.fbnapps.com",
+        "traefik_target_type": "ip",
+        "traefik_target": "192.168.1.241",
+        "network": null
+      }
+    }
+  },
+  "portainer": {
+    "name": "portainer",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977411+00:00",
+        "compose_file": null,
+        "traefik_url": "https://po-emergency.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "portainer",
+        "network": "proxy"
+      }
+    }
+  },
+  "focalboard": {
+    "name": "focalboard",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_11",
+        "port": 8000,
+        "status": "running",
+        "deployed_at": "2026-01-15T09:31:17.977412+00:00",
+        "compose_file": null,
+        "traefik_url": "https://fb.local.fbnapps.com",
+        "traefik_target_type": "container",
+        "traefik_target": "focalboard",
+        "network": "proxy"
+      }
+    }
+  },
+  "email_mcp": {
+    "name": "email_mcp",
+    "type": "web-service",
+    "environments": {
+      "prod": {
+        "machine": "machine_12",
+        "port": 9004,
+        "status": "running",
+        "deployed_at": "2026-01-17T06:08:25.244537Z",
+        "compose_file": "/home/tyler/projects/software/personal/email-mcp/docker-compose.prod.yml"
+      }
+    }
+  },
+  "devtest": {
+    "name": "devtest",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9002,
+        "status": "running",
+        "deployed_at": "2026-01-19T02:39:22.115293Z",
+        "compose_file": "/home/tyler/dev-toolkit/tmp/devtest/docker-compose.dev.yml"
+      },
+      "prod": {
+        "machine": "machine_12",
+        "port": 9003,
+        "status": "running",
+        "deployed_at": "2026-01-19T02:40:08.165870Z",
+        "compose_file": "/home/tyler/dev-toolkit/tmp/devtest/docker-compose.prod.yml"
+      }
+    }
+  },
+  "pao": {
+    "name": "pao",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-19T03:22:35.469571Z",
+        "compose_file": "/home/tyler/projects/software/personal/pao/docker-compose.dev.yml"
+      }
+    }
+  }
+}
