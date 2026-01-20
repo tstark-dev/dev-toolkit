@@ -302,7 +302,7 @@ generate_docker_compose() {
     # Determine network name
     local network_name
     if [[ "$machine" == "machine_11" ]]; then
-        network_name="proxy"  # Shares network with Traefik
+        network_name="traefik_network"  # Shares network with Traefik
     else
         network_name="$env"   # dev or prod network on machine_12
     fi
