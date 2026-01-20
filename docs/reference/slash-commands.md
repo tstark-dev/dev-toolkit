@@ -247,6 +247,107 @@ Slash commands available in dev-toolkit projects.
 
 ---
 
+## Maintenance Commands
+
+### `/audit-toolkit`
+
+**Purpose:** Analyze drift between current project and dev-toolkit standards
+
+**Usage:**
+```bash
+/audit-toolkit
+```
+
+**What it does:**
+- Compares command files against current standards
+- Checks directory structure alignment
+- Validates CLAUDE.md content and command list
+- Verifies schema version
+- Saves comprehensive report to `.project/toolkit-audit.md`
+
+**When to use:**
+- Before running `/migrate-toolkit`
+- Periodically to check for drift
+- After toolkit updates
+- When investigating project inconsistencies
+
+**Output:** `.project/toolkit-audit.md` with:
+- Command status (MISSING/POINTER/OUTDATED/CURRENT)
+- Structural issues (extra/missing directories, misplaced files)
+- CLAUDE.md content issues
+- Schema version status
+- Summary and recommended next steps
+
+**Report categories:**
+- MISSING: Commands not in project
+- POINTER: Deprecated pointer files (unstable)
+- OUTDATED: Different from current standards
+- CURRENT: Up to date
+
+**Important:** This is a read-only operation - makes no changes to files.
+
+---
+
+### `/migrate-toolkit`
+
+**Purpose:** Interactively update project to match current dev-toolkit standards
+
+**Usage:**
+```bash
+/migrate-toolkit
+```
+
+**Requirements:**
+- Must run `/audit-toolkit` first
+- Audit report must be <1 hour old (warns if stale)
+
+**What it does:**
+- Reads audit report from `.project/toolkit-audit.md`
+- Presents migration plan with all changes
+- Processes each item interactively (user approves each change)
+- Supports diff preview before applying
+- Tracks progress (applied/skipped/remaining)
+
+**When to use:**
+- After `/audit-toolkit` identifies drift
+- When updating to new toolkit standards
+- To fix structural inconsistencies
+
+**Action types:**
+- Add missing commands from standards
+- Update outdated commands (warns about overwrites)
+- Remove empty/legacy directories
+- Move misplaced files to correct locations
+- Update CLAUDE.md content and command lists
+
+**Safety features:**
+- Checks for uncommitted changes (warns if dirty)
+- User approves every single change
+- Can skip individual items
+- Can abort mid-migration
+- Git is the safety net (use `git diff` to review)
+
+**Migration flow:**
+```
+1. Parse audit report
+2. Present complete migration plan
+3. For each item:
+   - Show context and options
+   - User chooses: Apply/Skip/Show details/Abort
+   - Execute if approved
+4. Final summary (applied/skipped counts)
+5. Option to delete audit report
+```
+
+**Output:** Updated project files + migration summary
+
+**Important:**
+- Fully interactive - no automatic changes
+- Partial migrations are fine (can skip and re-run later)
+- Idempotent (safe to run multiple times)
+
+---
+
 ## Command Integration
 
 **Typical workflow:**

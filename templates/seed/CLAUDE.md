@@ -11,6 +11,8 @@
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/code-review` - Comprehensive code review against discovery and best practices
 - `/generate-onboarding` - Create CLAUDE_START_HERE.md with complete project context
+- `/audit-toolkit` - Analyze drift between project and dev-toolkit standards
+- `/migrate-toolkit` - Interactively update project to current toolkit standards
 
 ## Workflow
 1. `/discovery` - Tell your story, explore the idea
