@@ -268,20 +268,60 @@ http:
 
 ---
 
-## Open Questions for Implementation
+## Implementation Decision: Image Transfer Strategy
 
-1. **Image registry:** Where? (Docker Hub, self-hosted, GitHub packages?)
-2. **Image tagging:** Use git commit SHA? Semver? `latest`?
-3. **Build + push workflow:** Part of `dev deploy prod` or separate command?
-4. **Rollback strategy:** Keep old images? How to revert?
-5. **Environment variables:** How to pass secrets to .11 containers?
+**Chosen approach:** Docker save/tar transfer via SMB mount
+
+**Rationale:**
+- No external registry dependency (no maintenance, no credentials, no network setup)
+- Works with existing SMB infrastructure
+- Simple, deterministic workflow
+- Adequate for small-scale deployments (single user, few services)
+- Direct file system access for debugging
+
+**Implementation details:**
+```bash
+# Build image locally on machine_12
+docker build -t service-name .
+
+# Save to tar via SMB mount
+docker save service-name > /mnt/machine11/mycloud/docker/service-name/image.tar
+
+# Load on machine_11 via SSH
+ssh tyler@192.168.1.11 "docker load < /opt/mycloud/docker/service-name/image.tar"
+
+# Start container
+ssh tyler@192.168.1.11 "cd /opt/mycloud/docker/service-name && docker-compose up -d"
+```
+
+**Trade-offs accepted:**
+- No automatic versioning (manual via tar filename if needed)
+- No delta transfers (full image each time)
+- Larger transfer size than registry deltas
+- SMB mount dependency
+- Manual rollback (keep old tar files, load previous version)
+
+**Why this is acceptable:**
+- Deployment frequency is low (weekly/monthly, not continuous)
+- Services are small (<500MB images typically)
+- SMB mount is reliable and already required for Traefik config
+- Simplicity outweighs registry benefits at current scale
+
+**Deferred decisions:**
+- Environment variables: TBD when first service needs secrets
+- Image tagging: Current approach uses container name, no tags
+- Rollback: Keep tar files, manual docker load of previous version if needed
 
 ---
 
-## Next Steps
+## Implementation Summary
 
-1. Decide on image registry solution
-2. Update planning.md to generate correct docker-compose.prod.yml based on target machine
-3. Implement remote deployment for .11
-4. Update traefik-config to use container names vs IP:PORT based on machine
-5. Test full workflow: build → push → deploy to .11
+Completed implementation includes:
+1. ✓ Port allocation architecture (machine_11 no ports, machine_12 dev/prod ranges)
+2. ✓ Docker compose templates for both machines
+3. ✓ Traefik config generation (container name vs IP:PORT)
+4. ✓ Remote deployment via docker save/load + SSH
+5. ✓ Service registry tracking
+6. ✓ Network configuration (traefik_network)
+
+System is operational and in production use.
