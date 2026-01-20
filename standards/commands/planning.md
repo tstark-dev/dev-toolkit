@@ -293,7 +293,7 @@ Once the plan is approved:
    - Rename `.project/discovery.md` to `.project/discoveries/YYYY-MM-DD-<plan-name>-discovery.md`
    - This pairs the discovery with the plan using the same base filename
 3. Create `.project/backlog.md` with implementation tasks organized into blocks
-4. Tell user to run `/fetch-backlog` to load first block, then `/implement` to start work
+4. Tell user to run `/backlog` to load first block, then `/implement` to start work
 
 **Note:** When implementation is complete, `/implement` should update the plan status to `completed`.
 

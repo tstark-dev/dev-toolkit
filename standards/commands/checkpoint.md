@@ -38,7 +38,7 @@ Create a timestamped markdown file in `.project/sessions/` with a concise summar
 [Where we are now - reference status.md if it exists, include velocity metrics if available]
 
 ## Next Steps
-[What to do next - e.g., continue with status.md, run /fetch-backlog, etc.]
+[What to do next - e.g., continue with status.md, run /backlog, etc.]
 ```
 
 **Note:** Bracketed items [like this] are examples - replace with actual content.

@@ -5,8 +5,10 @@
 ## Available Commands
 - `/discovery` - Freeform conversation to explore your idea
 - `/planning` - Create detailed implementation plan (after discovery)
+- `/backlog` - Fetch next task block or check status
 - `/implement` - Build features (after planning)
 - `/checkpoint` - Archive conversation and create summary for continuity
+- `/code-review` - Comprehensive code review against discovery and best practices
 
 ## Workflow
 1. `/discovery` - Tell your story, explore the idea
@@ -18,7 +20,7 @@
 - `.project/project.yaml` - Project metadata
 - `.project/plans/` - Implementation plans
 - `.project/sessions/` - Conversation archives and summaries
-- `.project/status.md` - Current work in progress (created by /fetch-backlog)
+- `.project/status.md` - Current work in progress (created by /backlog)
 - `.project/backlog.md` - Remaining work queue (created by /planning)
 
 ## Standards Location

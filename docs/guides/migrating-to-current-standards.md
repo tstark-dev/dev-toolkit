@@ -31,7 +31,7 @@ ls ~/dev-toolkit/standards/commands/
 Current commands (as of schema v1.0):
 - `checkpoint.md`
 - `discovery.md`
-- `fetch-backlog.md`
+- `backlog.md`
 - `implement.md`
 - `planning.md`
 - `startup.md`
@@ -68,7 +68,7 @@ tree .project/
 │   └── latest-summary.md # Pointer to latest session
 ├── checkpoints/          # Session checkpoints
 ├── discovery.md          # Discovery output (if exists)
-├── status.md             # Current work (created by /fetch-backlog)
+├── status.md             # Current work (created by /backlog)
 └── backlog.md            # Remaining work (created by /planning)
 ```
 
@@ -115,7 +115,7 @@ Present a migration plan with specific actions needed.
 **Command Updates:**
 - [ ] Update checkpoint.md
 - [ ] Update discovery.md
-- [ ] Update fetch-backlog.md
+- [ ] Update backlog.md
 - [ ] Update implement.md
 - [ ] Update planning.md
 - [ ] Update startup.md
@@ -300,8 +300,8 @@ cat .project/project.yaml | head -5
 | `.project/sessions/` | Session archives | `/checkpoint` | `/startup` |
 | `.project/checkpoints/` | Session checkpoints | `/checkpoint` | `/startup` |
 | `.project/discovery.md` | Discovery output | `/discovery` | `/planning` |
-| `.project/status.md` | Current work tracker | `/fetch-backlog` | `/implement` |
-| `.project/backlog.md` | Remaining work queue | `/planning` | `/fetch-backlog` |
+| `.project/status.md` | Current work tracker | `/backlog` | `/implement` |
+| `.project/backlog.md` | Remaining work queue | `/planning` | `/backlog` |
 
 ---
 

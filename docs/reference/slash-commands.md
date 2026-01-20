@@ -99,22 +99,23 @@ Slash commands available in dev-toolkit projects.
 
 ---
 
-### `/fetch-backlog`
+### `/backlog`
 
-**Purpose:** Load next work block from status tracking
+**Purpose:** Manage implementation backlog - fetch next block or check status
 
 **Usage:**
 ```bash
-/fetch-backlog
+/backlog              # Fetch next block (default)
+/backlog status       # Show status summary
 ```
 
 **What it does:**
-- Reads `.project/status.md`
-- Identifies next pending task
-- Marks it as in-progress
-- Updates session focus
+- **Fetch mode (default):** Pulls next task block from `.project/backlog.md` into `.project/status.md` with time tracking
+- **Status mode:** Shows completion percentage and next tasks
 
-**When to use:** When ready for next task from backlog
+**When to use:**
+- After completing a block of work, fetch the next block
+- Check overall backlog progress with `status`
 
 ---
 
@@ -210,7 +211,7 @@ Slash commands available in dev-toolkit projects.
     ↓
 /checkpoint  (save progress)
     ↓
-/fetch-backlog  (next task)
+/backlog  (next task)
 ```
 
 ---

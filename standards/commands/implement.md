@@ -22,9 +22,9 @@
 
 2. **Load status**
    - Check if `.project/status.md` exists
-   - If missing: tell user "No status.md found. Run /fetch-backlog first." and stop
+   - If missing: tell user "No status.md found. Run /backlog first." and stop
    - Read `.project/status.md`
-   - If empty or invalid format: tell user "status.md is empty or invalid. Run /fetch-backlog to load work." and stop
+   - If empty or invalid format: tell user "status.md is empty or invalid. Run /backlog to load work." and stop
    - Identify current block and tasks with time estimates
    - Find first incomplete task (or resume in-progress task)
 
@@ -66,7 +66,7 @@
    - Update `.project/backlog.md` completed blocks section:
      - All tasks already have timestamps (updated after each task completion)
      - Add block-level summary: `**Estimated:** Xh Ym (Nmin) | **Actual:** Xh Ym (Nmin) | **Velocity:** N.NNx`
-   - Inform user: "Block complete. Velocity: X.XX. Run /fetch-backlog for next block"
+   - Inform user: "Block complete. Velocity: X.XX. Run /backlog for next block"
 
 ---
 
@@ -159,7 +159,7 @@
 
 No arguments needed - reads from `.project/status.md`.
 
-If status.md doesn't exist, tell user to run `/fetch-backlog` first.
+If status.md doesn't exist, tell user to run `/backlog` first.
 
 ---
 
@@ -206,4 +206,4 @@ If you discover issues during implementation:
 When all tasks in status.md are complete:
 - Mark all as checked: `- [x]`
 - Update progress count to match total
-- Inform user: "Block complete. Run /fetch-backlog for next block"
+- Inform user: "Block complete. Run /backlog for next block"
