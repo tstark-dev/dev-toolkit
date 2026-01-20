@@ -194,6 +194,59 @@ Slash commands available in dev-toolkit projects.
 
 ---
 
+### `/generate-onboarding`
+
+**Purpose:** Create comprehensive project context document for Claude sessions
+
+**Usage:**
+```bash
+/generate-onboarding
+```
+
+**What it does:**
+- Analyzes complete project structure and codebase
+- Extracts database schemas from migrations/models
+- Documents all API endpoints from route definitions
+- Captures architecture decisions from discovery documents
+- Maps directory structure and key files
+- Documents environment configuration
+- Creates dense, information-rich reference document
+
+**When to use:**
+- After initial discovery and planning (project structure established)
+- After database schema changes
+- After significant architectural changes
+- Before long gaps in development
+- When onboarding document is outdated
+
+**Output:** `.project/CLAUDE_START_HERE.md` with:
+- Project overview and goals
+- Technical architecture and tech stack rationale
+- Complete database schema (tables, indexes, relations)
+- API endpoint reference (all routes, request/response schemas)
+- Directory structure breakdown
+- Configuration and environment variables
+- Development workflow (run, test, build, deploy)
+- Implementation status (complete/in-progress/planned)
+- Key design decisions and trade-offs
+- Quick reference for common tasks
+
+**Document format:**
+- Optimized for Claude consumption (not human readability)
+- Dense, code-heavy examples
+- Complete schemas, not summaries
+- Cross-references to actual files
+- Assumes reader has filesystem access
+
+**Benefits:**
+- New Claude sessions get complete context in <5 minutes
+- No need to read migrations to understand schema
+- No need to read route files to know API
+- Immediate understanding of design decisions
+- Can resume work without exploration phase
+
+---
+
 ## Command Integration
 
 **Typical workflow:**

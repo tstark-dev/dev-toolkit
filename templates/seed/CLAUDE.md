@@ -3,12 +3,14 @@
 **Project type not yet determined.** Run `/discovery` to explore what you're building.
 
 ## Available Commands
+- `/startup` - Load context and resume work
 - `/discovery` - Freeform conversation to explore your idea
 - `/planning` - Create detailed implementation plan (after discovery)
 - `/backlog` - Fetch next task block or check status
 - `/implement` - Build features (after planning)
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/code-review` - Comprehensive code review against discovery and best practices
+- `/generate-onboarding` - Create CLAUDE_START_HERE.md with complete project context
 
 ## Workflow
 1. `/discovery` - Tell your story, explore the idea

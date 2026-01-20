@@ -39,8 +39,13 @@ When working on dev-toolkit features:
 
 Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
+- `/startup` - Load context and resume work
 - `/planning` - Create implementation plans
 - `/implement` - Build features following the plan
+- `/backlog` - Fetch next task block or check status
+- `/checkpoint` - Archive conversation and create summary
+- `/code-review` - Comprehensive code review
+- `/generate-onboarding` - Create CLAUDE_START_HERE.md context document
 
 ---
 
