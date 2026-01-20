@@ -106,13 +106,21 @@ def upsert_config(
     port: int,
     machine: str,
     protocol: str = "http",
-    container_name: Optional[str] = None
+    container_name: Optional[str] = None,
+    allow_skip: bool = False
 ) -> None:
     """Add or update Traefik configuration for a project environment"""
     if not TRAEFIK_CONFIG_DIR.exists():
-        print(f"Warning: Traefik config directory not found: {TRAEFIK_CONFIG_DIR}", file=sys.stderr)
-        print(f"Hint: Is /mnt/machine11 mounted? Skipping Traefik configuration.", file=sys.stderr)
-        return
+        if allow_skip:
+            print(f"Warning: Traefik config directory not found: {TRAEFIK_CONFIG_DIR}", file=sys.stderr)
+            print(f"Hint: Is /mnt/machine11 mounted? Skipping Traefik configuration.", file=sys.stderr)
+            return
+        else:
+            print(f"Error: Traefik config directory not found: {TRAEFIK_CONFIG_DIR}", file=sys.stderr)
+            print(f"Hint: Ensure /mnt/machine11 is mounted before deploying", file=sys.stderr)
+            print(f"  - Check mount: ls /mnt/machine11", file=sys.stderr)
+            print(f"  - Mount if needed: sudo mount -t cifs //192.168.1.11/share /mnt/machine11", file=sys.stderr)
+            sys.exit(1)
 
     # Load existing config or create new one
     config = load_config(project_name)
@@ -256,6 +264,8 @@ def main():
     parser.add_argument('--protocol', default='http', choices=['http', 'grpc'],
                        help='Protocol (http or grpc)')
     parser.add_argument('--container-name', help='Container name (for machine_11 services)')
+    parser.add_argument('--allow-skip', action='store_true',
+                       help='Allow skipping if Traefik config directory is missing')
 
     args = parser.parse_args()
 
@@ -274,7 +284,8 @@ def main():
             args.port,
             args.machine,
             args.protocol,
-            args.container_name
+            args.container_name,
+            args.allow_skip
         )
 
     elif args.action == 'remove':

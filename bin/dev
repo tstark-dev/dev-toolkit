@@ -27,6 +27,37 @@ log_success() { echo -e "${GREEN}[OK]${NC} $1"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_error() { echo -e "${RED}[ERROR]${NC} $1"; }
 
+check_dependencies() {
+    local missing=()
+
+    command -v yq_go &>/dev/null || missing+=("yq_go")
+    command -v docker &>/dev/null || missing+=("docker")
+    command -v python3 &>/dev/null || missing+=("python3")
+
+    if [[ "${#missing[@]}" -gt 0 ]]; then
+        log_error "Missing required dependencies: ${missing[*]}"
+        log_error "Hint: Install missing tools and try again"
+        log_error "  - yq_go: https://github.com/mikefarah/yq (go version)"
+        log_error "  - docker: https://docs.docker.com/get-docker/"
+        log_error "  - python3: Install via system package manager"
+        exit 1
+    fi
+}
+
+check_ssh_access() {
+    local user="$1"
+    local host="$2"
+
+    if ! ssh -o ConnectTimeout=5 -o BatchMode=yes "${user}@${host}" "exit" &>/dev/null; then
+        log_error "Cannot connect to ${user}@${host} via SSH"
+        log_error "Hint: Verify SSH keys are configured and host is reachable"
+        log_error "  - Test manually: ssh ${user}@${host}"
+        log_error "  - Check SSH keys: ssh-add -l"
+        log_error "  - Verify host: ping ${host}"
+        exit 1
+    fi
+}
+
 usage() {
     cat << 'EOF'
 Usage: dev <command> [options]
@@ -81,6 +112,8 @@ substitute_placeholders() {
 # init - Create new seed project
 # ============================================================
 cmd_init() {
+    check_dependencies
+
     local project_name=""
     local no_remote=false
 
@@ -317,13 +350,57 @@ generate_docker_compose() {
 }
 
 # ============================================================
+# cleanup_on_failure - Rollback infrastructure changes on failed deploy
+# ============================================================
+cleanup_on_failure() {
+    local project_name="$1"
+    local service_name="$2"
+    local env="$3"
+    local machine="$4"
+    local port="$5"
+
+    log_warn "Deploy failed - rolling back infrastructure changes..."
+
+    # Deallocate port if allocated
+    if [[ -n "$port" ]] && [[ "$port" != "null" ]] && [[ -n "$machine" ]]; then
+        log_info "Releasing port $port on $machine..."
+        "$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --port "$port" --release 2>/dev/null || true
+    fi
+
+    # Remove service registry entry
+    if [[ -n "$service_name" ]]; then
+        log_info "Removing service registry entry..."
+        "$TOOLKIT_DIR/bin/service-registry" remove "$service_name" --env "$env" 2>/dev/null || true
+    fi
+
+    # Remove Traefik config
+    if [[ -n "$project_name" ]]; then
+        log_info "Removing Traefik config..."
+        "$TOOLKIT_DIR/bin/traefik-config" remove --project "$project_name" --env "$env" 2>/dev/null || true
+    fi
+
+    log_warn "Rollback complete - infrastructure cleaned up"
+}
+
+# ============================================================
 # deploy_to_machine_11 - Deploy to machine_11 (remote via SSH)
 # ============================================================
 deploy_to_machine_11() {
     local service_name="$1"
     local env="$2"
+    local project_name="$3"
+    local port="$4"
     local container_name="${service_name}-${env}"
     local image_name="${service_name}-${env}"
+    local cleanup_needed=true
+
+    # Setup rollback trap for failures
+    cleanup_trap() {
+        if [[ "$cleanup_needed" == "true" ]]; then
+            cleanup_on_failure "$project_name" "$service_name" "$env" "machine_11" "$port"
+        fi
+    }
+    trap cleanup_trap EXIT ERR
 
     # Get machine config
     local host=$(yq_go e ".machines.machine_11.host" "$TOOLKIT_DIR/config/machines.yaml")
@@ -378,6 +455,10 @@ deploy_to_machine_11() {
     }
 
     log_success "Deployed $service_name to $env on $host"
+
+    # Deploy succeeded - disable cleanup trap
+    cleanup_needed=false
+    trap - EXIT ERR
 }
 
 # ============================================================
@@ -387,7 +468,17 @@ deploy_to_machine_12() {
     local service_name="$1"
     local env="$2"
     local port="$3"
+    local project_name="$4"
     local image_name="${service_name}-${env}"
+    local cleanup_needed=true
+
+    # Setup rollback trap for failures
+    cleanup_trap() {
+        if [[ "$cleanup_needed" == "true" ]]; then
+            cleanup_on_failure "$project_name" "$service_name" "$env" "machine_12" "$port"
+        fi
+    }
+    trap cleanup_trap EXIT ERR
 
     # Build image locally
     log_info "Building image: $image_name"
@@ -410,12 +501,18 @@ deploy_to_machine_12() {
 
     rm -f "$temp_compose"
     log_success "Deployed $service_name to $env on machine_12:$port"
+
+    # Deploy succeeded - disable cleanup trap
+    cleanup_needed=false
+    trap - EXIT ERR
 }
 
 # ============================================================
 # deploy - Deploy project to environment
 # ============================================================
 cmd_deploy() {
+    check_dependencies
+
     local env="$1"
 
     [[ -z "$env" ]] && { log_error "Environment required (dev|prod)"; exit 1; }
@@ -444,6 +541,13 @@ cmd_deploy() {
     local machine=$(yq_go e ".deployment.$env.machine" .project/project.yaml)
     local port=$(yq_go e ".deployment.$env.port" .project/project.yaml)
     local hostname=$(yq_go e ".deployment.$env.traefik_hostname" .project/project.yaml)
+
+    # Check SSH access for remote machines
+    if [[ "$machine" == "machine_11" ]]; then
+        local machine_user=$(yq_go e ".machines.$machine.user" "$TOOLKIT_DIR/config/machines.yaml")
+        local machine_host=$(yq_go e ".machines.$machine.host" "$TOOLKIT_DIR/config/machines.yaml")
+        check_ssh_access "$machine_user" "$machine_host"
+    fi
 
     log_info "Deploying $project_name to $env environment"
 
@@ -512,10 +616,10 @@ cmd_deploy() {
     # Route to appropriate deployment function
     if [[ "$machine" == "machine_11" ]]; then
         # Deploy via SSH to machine_11
-        deploy_to_machine_11 "$service_name" "$env"
+        deploy_to_machine_11 "$service_name" "$env" "$project_name" "$port"
     elif [[ "$machine" == "machine_12" ]]; then
         # Deploy locally to machine_12
-        deploy_to_machine_12 "$service_name" "$env" "$port"
+        deploy_to_machine_12 "$service_name" "$env" "$port" "$project_name"
     else
         log_error "Unknown machine: $machine"
         exit 1
@@ -571,7 +675,18 @@ cmd_undeploy() {
                 local image_name="${service_name}-${env}"
                 ssh "${user}@${host}" "docker rmi ${image_name} 2>/dev/null || true" 2>/dev/null
                 ssh "${user}@${host}" "rm -f ${deploy_dir}/${image_name}.tar ${deploy_dir}/docker-compose.yml" 2>/dev/null
-                log_success "Cleaned up artifacts"
+                log_success "Cleaned up artifacts on remote host"
+
+                # Cleanup SMB mount artifacts
+                local smb_deploy_dir="/mnt/machine11/mycloud/docker/${service_name}"
+                if [[ -d "/mnt/machine11" ]]; then
+                    if [[ -d "$smb_deploy_dir" ]]; then
+                        rm -rf "$smb_deploy_dir"
+                        log_success "Cleaned up SMB mount artifacts"
+                    fi
+                else
+                    log_warn "SMB mount /mnt/machine11 not available, skipping SMB cleanup"
+                fi
             else
                 log_warn "Failed to stop container on $host (may not be running)"
             fi

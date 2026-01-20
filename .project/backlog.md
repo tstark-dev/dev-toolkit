@@ -1,64 +1,81 @@
-# Implementation Backlog: Remote Deployment
+# Implementation Backlog: Code Review Fixes - HIGH Severity
 
-**Plan:** `.project/plans/2026-01-16-remote-deployment.md`
-**Created:** 2026-01-16
+**Plan:** `.project/plans/2026-01-20-code-review-fixes.md`
+**Created:** 2026-01-20
 
 ---
 
 ## Completed Blocks
 
-### Block 1: Foundation - Traefik Config & Port Allocation - **Complete**
+### Block 1: Dependency Validation (H1) - **Complete**
 
-**Estimated:** 1h (60min) | **Actual:** 0h 12m (12min) | **Velocity:** 5.00x
+**Estimated:** 1h 30m (90min) | **Actual:** 0h 2m (2min) | **Velocity:** 42.86x
+**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-- [x] Task 1.1: Update config/machines.yaml - Add `ip` field to both machines, add `docker_path` field to both machines, verify structure matches plan - Est: 20m | Started: 2026-01-16T18:48:00-07:00 | Completed: 2026-01-16T18:50:00-07:00 | Actual: 2m
-- [x] Task 1.2: Update bin/traefik-config for container names - Add `--container-name` CLI parameter, add `--machine` CLI parameter, implement logic: if machine_11 use container:9000, else use IP:PORT, read machine IP from config/machines.yaml, test with both scenarios - Est: 20m | Started: 2026-01-16T18:50:00-07:00 | Completed: 2026-01-16T18:55:00-07:00 | Actual: 5m
-- [x] Task 1.3: Update bin/dev port allocation logic - Skip port allocation for machine_11 deployments, keep port allocation for machine_12 (dev and prod), update project.yaml correctly in both cases - Est: 20m | Started: 2026-01-16T18:55:00-07:00 | Completed: 2026-01-16T19:00:00-07:00 | Actual: 5m
+- [x] Task 1.1: Create check_dependencies() function in bin/dev - Add function after line 28 to check for yq_go, docker, python3, handle missing deps with clear errors and hints - **Est: 20m** | Actual: 19s | Started: 2026-01-20T01:15:52-07:00 | Completed: 2026-01-20T01:16:11-07:00
 
-### Block 2: Machine 12 Deployment (Local Prod) - **Complete**
+- [x] Task 1.2: Create check_ssh_access() function in bin/dev - Add function to test SSH connectivity with timeout, return actionable error messages - **Est: 15m** | Actual: 19s | Started: 2026-01-20T01:15:52-07:00 | Completed: 2026-01-20T01:16:11-07:00
 
-**Estimated:** 1h (60min) | **Actual:** 0h 33m (33min) | **Velocity:** 1.82x
+- [x] Task 1.3: Add dependency check to cmd_init - Call check_dependencies at start of cmd_init (line 83), only check docker/python3/yq_go - **Est: 10m** | Actual: 18s | Started: 2026-01-20T01:16:33-07:00 | Completed: 2026-01-20T01:16:51-07:00
 
-- [x] Task 2.1: Implement deploy_to_machine_12() - Build image with correct naming, start container with PORT env var, handle errors appropriately, log success with port info - Est: 20m | Started: 2026-01-16T19:02:00-07:00 | Completed: 2026-01-16T19:07:00-07:00 | Actual: 5m
-- [x] Task 2.2: Update cmd_deploy() routing - Detect target machine from project.yaml, route to deploy_to_machine_12() when appropriate, pass correct parameters (service_name, env, port) - Est: 20m | Started: 2026-01-16T19:07:00-07:00 | Completed: 2026-01-16T19:10:00-07:00 | Actual: 3m
-- [x] Task 2.3: Test machine_12 prod deployment - Use devtest project, set deployment.prod.machine = machine_12, run `dev deploy prod`, verify container running with correct port, test Traefik routing - Est: 20m | Started: 2026-01-16T19:10:00-07:00 | Completed: 2026-01-16T19:43:00-07:00 | Actual: 25m
+- [x] Task 1.4: Add dependency checks to cmd_deploy - Call check_dependencies and check_ssh_access (if machine_11) at start of cmd_deploy (line 223) - **Est: 15m** | Actual: 34s | Started: 2026-01-20T01:16:51-07:00 | Completed: 2026-01-20T01:17:25-07:00
 
-### Block 3: Machine 11 Deployment (Remote Prod) - **Complete**
+- [x] Task 1.5: Test dependency validation - Test with missing docker, missing SSH access to machine_11, verify error messages are clear and actionable - **Est: 30m** | Actual: 50s | Started: 2026-01-20T01:17:25-07:00 | Completed: 2026-01-20T01:18:15-07:00
 
-**Estimated:** 2h (120min) | **Actual:** 0h 33m (33min) | **Velocity:** 3.64x
+### Block 2: Fatal Traefik Config Failures (H2) - **Complete**
 
-- [x] Task 3.1: Implement deploy_to_machine_11() - Build image locally, create deployment directory via SMB, save image to tar via SMB mount, copy docker-compose.yml to deployment dir, load image on .11 via SSH, start container on .11 via SSH, handle errors at each step - Est: 40m | Started: 2026-01-16T19:45:00-07:00 | Completed: 2026-01-16T19:55:00-07:00 | Actual: 10m
-- [x] Task 3.2: Add pre-flight checks - Verify SMB mount exists, verify SSH connectivity to .11, verify traefik_network exists on .11, show clear error messages for failures - Est: 20m | Started: 2026-01-16T19:55:00-07:00 | Completed: 2026-01-16T20:00:00-07:00 | Actual: 5m
-- [x] Task 3.3: Update cmd_deploy() for .11 - Route to deploy_to_machine_11() when machine_11, update service registry with correct info, update Traefik config with container name, show deployment info (no local URL for .11) - Est: 20m | Started: 2026-01-16T20:00:00-07:00 | Completed: 2026-01-16T20:03:00-07:00 | Actual: 3m
-- [x] Task 3.4: Test machine_11 prod deployment - Use devtest project, set deployment.prod.machine = machine_11, run `dev deploy prod`, verify image transferred to /mnt/machine11/mycloud/docker/devtest/, verify container running on .11, test Traefik routing via container name - Est: 40m | Started: 2026-01-16T20:03:00-07:00 | Completed: 2026-01-16T20:18:00-07:00 | Actual: 15m
+**Estimated:** 1h 15m (75min) | **Actual:** 0h 3m (3min) | **Velocity:** 30.00x
+**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-### Block 4: Undeploy Support - **Complete**
+- [x] Task 2.1: Add allow_skip parameter to traefik-config - Update upsert_config signature (line 102), add allow_skip bool parameter defaulting to False, update argparse to accept --allow-skip flag - **Est: 20m** | Actual: 35s | Started: 2026-01-20T01:22:40-07:00 | Completed: 2026-01-20T01:23:15-07:00
 
-**Estimated:** 45m (45min) | **Actual:** 0h 17m (17min) | **Velocity:** 2.65x
+- [x] Task 2.2: Make missing config directory fatal by default - Update lines 112-115 in bin/traefik-config, exit(1) if directory missing and not allow_skip, clear error with mount hint - **Est: 15m** | Actual: 35s | Started: 2026-01-20T01:22:40-07:00 | Completed: 2026-01-20T01:23:15-07:00
 
-- [x] Task 4.1: Update cmd_undeploy() for machine_11 - Detect machine_11 deployments, SSH to stop container, optionally cleanup image/tar, handle errors gracefully - Est: 15m | Started: 2026-01-16T20:30:00-07:00 | Completed: 2026-01-16T20:35:00-07:00 | Actual: 5m
-- [x] Task 4.2: Update cmd_undeploy() for machine_12 - Ensure works for both dev and prod, stop container locally, handle errors gracefully - Est: 15m | Started: 2026-01-16T20:35:00-07:00 | Completed: 2026-01-16T20:37:00-07:00 | Actual: 2m
-- [x] Task 4.3: Test undeploy - Test undeploy from .11 (SSH stop), test undeploy from .12 (local stop), verify registry cleanup, verify Traefik config removal, verify port deallocation - Est: 15m | Started: 2026-01-16T20:37:00-07:00 | Completed: 2026-01-16T20:47:00-07:00 | Actual: 10m
+- [x] Task 2.3: Update bin/dev deploy traefik-config calls - Review and update traefik-config calls at lines 472-476, 496-500, remove || true error swallowing, let errors propagate - **Est: 15m** | Actual: 43s | Started: 2026-01-20T01:23:15-07:00 | Completed: 2026-01-20T01:23:58-07:00
 
-### Block 5: Planning Command Updates - **Complete**
+- [x] Task 2.4: Test Traefik fatal errors - Unmount /mnt/machine11, attempt deploy to machine_11, verify clear error and deployment halts, remount and verify success - **Est: 25m** | Actual: 43s | Started: 2026-01-20T01:23:58-07:00 | Completed: 2026-01-20T01:24:41-07:00
 
-**Estimated:** 30m (30min) | **Actual:** 0h 10m (10min) | **Velocity:** 3.00x
+### Block 3: Port Allocator File Locking (H3) - **Complete**
 
-- [x] Task 5.1: Update standards/commands/planning.md - Add docker-compose generation section, document machine_11 vs machine_12 differences, show both compose file examples, explain when to use which - Est: 20m | Started: 2026-01-16T20:50:00-07:00 | Completed: 2026-01-16T20:58:00-07:00 | Actual: 8m
-- [x] Task 5.2: Copy updated planning.md to projects - Update dev-toolkit's own .claude/commands/, update all projects in projects/software/personal/ - Est: 10m | Started: 2026-01-16T20:58:00-07:00 | Completed: 2026-01-16T21:00:00-07:00 | Actual: 2m
+**Estimated:** 1h 0m (60min) | **Actual:** 0h 2m (2min) | **Velocity:** 53.57x
+**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-### Block 6: Testing & Validation - **Complete (Validated in Production)**
+- [x] Task 3.1: Add fcntl import and lock file constant - Import fcntl at line 13 in bin/port-allocator, define LOCK_FILE constant as Path.home() / ".dev-toolkit" / "ports.lock" - **Est: 10m** | Actual: 16s | Started: 2026-01-20T01:26:57-07:00 | Completed: 2026-01-20T01:27:13-07:00
 
-**Estimated:** 1h (60min) | **Actual:** 0m (0min) | **Velocity:** N/A
+- [x] Task 3.2: Add file locking to allocate_port - Wrap lines 74-99 critical section (load to save) with fcntl.flock(LOCK_EX), use context manager or try/finally for lock release - **Est: 20m** | Actual: 34s | Started: 2026-01-20T01:27:13-07:00 | Completed: 2026-01-20T01:27:47-07:00
 
-Testing skipped - feature already validated through production use during implementation.
+- [x] Task 3.3: Add file locking to release_port - Apply same locking pattern to release_port function (lines 102-124), ensure lock around load/save operations - **Est: 15m** | Actual: 24s | Started: 2026-01-20T01:27:47-07:00 | Completed: 2026-01-20T01:28:11-07:00
+
+- [x] Task 3.4: Test concurrent port allocation - Run two simultaneous deploys to machine_12 (different services), verify different ports allocated, no conflicts, check ports.json consistency - **Est: 15m** | Actual: 38s | Started: 2026-01-20T01:28:11-07:00 | Completed: 2026-01-20T01:28:49-07:00
+
+### Block 4: SMB Artifact Cleanup (H4) - **Complete**
+
+**Estimated:** 45m (45min) | **Actual:** 0h 2m (2min) | **Velocity:** 46.15x
+**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
+
+- [x] Task 4.1: Add SMB cleanup to cmd_undeploy for machine_11 - After SSH cleanup in lines 538-607, add check for /mnt/machine11/mycloud/docker/${service_name}, remove directory if exists, log success - **Est: 20m** | Actual: 27s | Started: 2026-01-20T01:31:04-07:00 | Completed: 2026-01-20T01:31:31-07:00
+
+- [x] Task 4.2: Make SMB cleanup robust to missing mount - Add check if /mnt/machine11 mounted before cleanup, log warning if missing but don't fail, make cleanup best-effort - **Est: 10m** | Actual: 27s | Started: 2026-01-20T01:31:04-07:00 | Completed: 2026-01-20T01:31:31-07:00
+
+- [x] Task 4.3: Test SMB cleanup - Deploy to machine_11, verify SMB artifacts created, undeploy and verify directory removed, test with unmounted SMB (should warn but succeed) - **Est: 15m** | Actual: 43s | Started: 2026-01-20T01:31:31-07:00 | Completed: 2026-01-20T01:32:14-07:00
+
+### Block 5: Deploy Rollback on Failure (H5) - **Complete**
+
+**Estimated:** 1h 45m (105min) | **Actual:** 0h 3m (3min) | **Velocity:** 36.75x
+**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
+
+- [x] Task 5.1: Create cleanup_on_failure function - Add new function in bin/dev after deploy helpers, parameters: machine, service_name, env, port, cleanup port/registry/traefik with || true, log actions - **Est: 25m** | Actual: 33s | Started: 2026-01-20T01:39:38-07:00 | Completed: 2026-01-20T01:40:11-07:00
+
+- [x] Task 5.2: Add trap-based rollback to deploy_to_machine_11 - Update lines 322-381, set cleanup_needed=true at start, add trap for EXIT/ERR, set cleanup_needed=false on success, remove trap - **Est: 20m** | Actual: 42s | Started: 2026-01-20T01:40:11-07:00 | Completed: 2026-01-20T01:40:53-07:00
+
+- [x] Task 5.3: Add trap-based rollback to deploy_to_machine_12 - Apply same rollback pattern to lines 386-413, track port/registry/traefik allocations, rollback on failure - **Est: 20m** | Actual: 59s | Started: 2026-01-20T01:40:53-07:00 | Completed: 2026-01-20T01:41:52-07:00
+
+- [x] Task 5.4: Test rollback with docker-compose failure - Create invalid compose file, attempt deploy, verify port deallocated and registry/traefik cleaned, fix and verify successful deploy - **Est: 20m** | Actual: 39s | Started: 2026-01-20T01:41:52-07:00 | Completed: 2026-01-20T01:42:31-07:00
+
+- [x] Task 5.5: Test rollback with SSH failure - Simulate SSH failure on machine_11 deploy (remove keys), verify rollback completes, restore keys and verify success - **Est: 20m** | Actual: 39s | Started: 2026-01-20T01:41:52-07:00 | Completed: 2026-01-20T01:42:31-07:00
 
 ---
 
-## Implementation Complete
+## Total Estimated Time: ~6h 15m
 
-**Total Estimated Time:** ~6h 15m
-**Total Actual Time:** ~1h 45m
-**Overall Velocity:** 3.57x
-
-All blocks complete. Remote deployment system fully operational.
+All blocks ready for implementation.

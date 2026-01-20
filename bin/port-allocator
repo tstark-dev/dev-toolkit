@@ -10,6 +10,7 @@ Usage:
 """
 
 import argparse
+import fcntl
 import json
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from typing import Dict, List, Optional, Set, Tuple
 # Configuration
 TOOLKIT_DIR = Path.home() / "dev-toolkit"
 REGISTRY_FILE = Path.home() / ".dev-toolkit" / "ports.json"
+LOCK_FILE = Path.home() / ".dev-toolkit" / "ports.lock"
 MACHINES_CONFIG = TOOLKIT_DIR / "config" / "machines.yaml"
 
 
@@ -73,48 +75,64 @@ def get_port_range(machine: str, env: str) -> tuple[int, int]:
 
 def allocate_port(machine: str, service: str, env: str) -> int:
     """Allocate an unused port for a service on a machine in an environment"""
-    registry = load_registry()
+    # Create lock file directory if needed
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    # Initialize machine entry if needed
-    if machine not in registry:
-        registry[machine] = {}
+    # Acquire exclusive lock for atomic port allocation
+    with open(LOCK_FILE, 'w') as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
 
-    # Check if service already has a port
-    for port, svc in registry[machine].items():
-        if svc == service:
-            return int(port)
+        registry = load_registry()
 
-    # Find unused port
-    start, end = get_port_range(machine, env)
-    used_ports = set(int(p) for p in registry[machine].keys())
+        # Initialize machine entry if needed
+        if machine not in registry:
+            registry[machine] = {}
 
-    for port in range(start, end + 1):
-        if port not in used_ports:
-            registry[machine][str(port)] = service
-            save_registry(registry)
-            return port
+        # Check if service already has a port
+        for port, svc in registry[machine].items():
+            if svc == service:
+                return int(port)
 
-    print(f"Error: No available ports in range {start}-{end} on {machine} for {env}", file=sys.stderr)
-    print(f"Hint: Clean up unused services: dev cleanup <service-name>", file=sys.stderr)
-    sys.exit(1)
+        # Find unused port
+        start, end = get_port_range(machine, env)
+        used_ports = set(int(p) for p in registry[machine].keys())
+
+        for port in range(start, end + 1):
+            if port not in used_ports:
+                registry[machine][str(port)] = service
+                save_registry(registry)
+                return port
+
+        print(f"Error: No available ports in range {start}-{end} on {machine} for {env}", file=sys.stderr)
+        print(f"Hint: Clean up unused services: dev cleanup <service-name>", file=sys.stderr)
+        sys.exit(1)
+        # Lock automatically released when 'with' block exits
 
 
 def release_port(machine: str, port: int) -> None:
     """Release a port allocation"""
-    registry = load_registry()
+    # Create lock file directory if needed
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    if machine not in registry:
-        print(f"Warning: No ports allocated on {machine}", file=sys.stderr)
-        return
+    # Acquire exclusive lock for atomic port release
+    with open(LOCK_FILE, 'w') as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
 
-    port_str = str(port)
-    if port_str in registry[machine]:
-        service = registry[machine][port_str]
-        del registry[machine][port_str]
-        save_registry(registry)
-        print(f"Released port {port} from {service} on {machine}")
-    else:
-        print(f"Warning: Port {port} not allocated on {machine}", file=sys.stderr)
+        registry = load_registry()
+
+        if machine not in registry:
+            print(f"Warning: No ports allocated on {machine}", file=sys.stderr)
+            return
+
+        port_str = str(port)
+        if port_str in registry[machine]:
+            service = registry[machine][port_str]
+            del registry[machine][port_str]
+            save_registry(registry)
+            print(f"Released port {port} from {service} on {machine}")
+        else:
+            print(f"Warning: Port {port} not allocated on {machine}", file=sys.stderr)
+        # Lock automatically released when 'with' block exits
 
 
 def list_allocations() -> None:
