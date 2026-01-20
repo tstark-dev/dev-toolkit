@@ -4,6 +4,9 @@ testundeploy/
 # Temporary files
 tmp/
 
+# Project working files
+.project/sessions/
+
 # Python
 __pycache__/
 *.py[cod]
