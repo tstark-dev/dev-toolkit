@@ -9,7 +9,7 @@ machines:
     docker_root: /opt/mycloud/docker
     docker_path: /opt/mycloud/docker
     traefik_config: /mnt/machine11/mycloud/apps/traefik/rules
-    port_range: [8000, 8999]
+    port_ranges: null  # No port allocation - uses container name routing
     purpose: production
     description: "Main Docker host - production services"
 
@@ -21,6 +21,8 @@ machines:
     docker_root: /home/tyler/docker
     docker_path: /home/tyler/docker
     traefik_config: /mnt/machine11/mycloud/apps/traefik/rules
-    port_range: [9000, 9899]  # 9900-9999 reserved for local build/testing
+    port_ranges:
+      dev: [9000, 9899]   # Development environment
+      prod: [8000, 8999]  # Production environment (9900-9999 reserved for local testing)
     purpose: development
     description: "GPU workstation - development and GPU workloads"

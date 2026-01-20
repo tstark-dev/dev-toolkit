@@ -455,8 +455,8 @@ cmd_deploy() {
     else
         # Allocate port for machine_12
         if [[ "$port" == "null" ]]; then
-            log_info "Allocating port on $machine..."
-            port=$("$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --service "${service_name}-${env}")
+            log_info "Allocating port on $machine for $env environment..."
+            port=$("$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --service "${service_name}-${env}" --env "$env")
 
             # Update project.yaml with assigned port
             yq_go e -i ".deployment.$env.port = $port" .project/project.yaml

@@ -3,7 +3,7 @@
 Port allocator - Assign unused ports from machine-specific ranges
 
 Usage:
-    port-allocator --machine <machine> --service <service>
+    port-allocator --machine <machine> --service <service> --env <env>
     port-allocator --list
     port-allocator --release --machine <machine> --port <port>
     port-allocator --validate
@@ -39,8 +39,8 @@ def save_registry(registry: Dict) -> None:
         json.dump(registry, f, indent=2)
 
 
-def get_port_range(machine: str) -> tuple[int, int]:
-    """Get port range for a machine"""
+def get_port_range(machine: str, env: str) -> tuple[int, int]:
+    """Get port range for a machine and environment"""
     import yaml
 
     if not MACHINES_CONFIG.exists():
@@ -54,12 +54,25 @@ def get_port_range(machine: str) -> tuple[int, int]:
         print(f"Error: Unknown machine: {machine}", file=sys.stderr)
         sys.exit(1)
 
-    port_range = config['machines'][machine]['port_range']
+    port_ranges = config['machines'][machine]['port_ranges']
+
+    # machine_11 doesn't allocate ports (uses container name routing)
+    if port_ranges is None:
+        print(f"Error: {machine} does not allocate ports (uses container name routing)", file=sys.stderr)
+        sys.exit(1)
+
+    # machine_12 has environment-specific ranges
+    if env not in port_ranges:
+        print(f"Error: No port range configured for {machine} environment '{env}'", file=sys.stderr)
+        print(f"Available environments: {', '.join(port_ranges.keys())}", file=sys.stderr)
+        sys.exit(1)
+
+    port_range = port_ranges[env]
     return tuple(port_range)
 
 
-def allocate_port(machine: str, service: str) -> int:
-    """Allocate an unused port for a service on a machine"""
+def allocate_port(machine: str, service: str, env: str) -> int:
+    """Allocate an unused port for a service on a machine in an environment"""
     registry = load_registry()
 
     # Initialize machine entry if needed
@@ -72,7 +85,7 @@ def allocate_port(machine: str, service: str) -> int:
             return int(port)
 
     # Find unused port
-    start, end = get_port_range(machine)
+    start, end = get_port_range(machine, env)
     used_ports = set(int(p) for p in registry[machine].keys())
 
     for port in range(start, end + 1):
@@ -81,7 +94,7 @@ def allocate_port(machine: str, service: str) -> int:
             save_registry(registry)
             return port
 
-    print(f"Error: No available ports in range {start}-{end} on {machine}", file=sys.stderr)
+    print(f"Error: No available ports in range {start}-{end} on {machine} for {env}", file=sys.stderr)
     print(f"Hint: Clean up unused services: dev cleanup <service-name>", file=sys.stderr)
     sys.exit(1)
 
@@ -162,8 +175,27 @@ def validate_allocations() -> None:
     total_issues = 0
 
     for machine in ["machine_11", "machine_12"]:
-        start, end = config['machines'][machine]['port_range']
-        print(f"{machine} (range: {start}-{end}):")
+        port_ranges = config['machines'][machine]['port_ranges']
+
+        # machine_11 should not have any allocations
+        if port_ranges is None:
+            if machine in registry and registry[machine]:
+                print(f"{machine} (NO port allocation - uses container name routing):")
+                print(f"  ⚠️  WARNING: {machine} has port allocations but shouldn't!")
+                print(f"  Services on {machine} use container name routing, not ports.")
+                print(f"  These services need to be cleaned up and redeployed:")
+                for port, service in sorted(registry[machine].items(), key=lambda x: int(x[0])):
+                    print(f"    - {service} (port {port})")
+                    total_issues += 1
+                print(f"\n  To fix: dev cleanup <service> && dev deploy <env>\n")
+            else:
+                print(f"{machine} (NO port allocation - uses container name routing):")
+                print("  ✓ No allocations (correct)\n")
+            continue
+
+        # machine_12 has environment-specific ranges
+        ranges_str = ", ".join(f"{env}: {r[0]}-{r[1]}" for env, r in port_ranges.items())
+        print(f"{machine} (ranges: {ranges_str}):")
 
         # Get running containers
         running_containers = get_running_containers(machine)
@@ -196,7 +228,7 @@ def validate_allocations() -> None:
 
     # Summary
     if total_issues > 0:
-        print(f"Issues: {total_issues} orphaned allocation{'s' if total_issues != 1 else ''}")
+        print(f"Issues: {total_issues} issue{'s' if total_issues != 1 else ''}")
         print("\nTo release orphaned ports:")
         for machine in ["machine_11", "machine_12"]:
             if machine in registry:
@@ -212,6 +244,7 @@ def main():
     parser = argparse.ArgumentParser(description="Allocate ports for services")
     parser.add_argument('--machine', help='Target machine (machine_11, machine_12)')
     parser.add_argument('--service', help='Service name')
+    parser.add_argument('--env', help='Environment (dev, prod)')
     parser.add_argument('--port', type=int, help='Port number (for release)')
     parser.add_argument('--list', action='store_true', help='List all allocations')
     parser.add_argument('--release', action='store_true', help='Release a port allocation')
@@ -229,10 +262,10 @@ def main():
             sys.exit(1)
         release_port(args.machine, args.port)
     else:
-        if not args.machine or not args.service:
-            print("Error: --machine and --service required", file=sys.stderr)
+        if not args.machine or not args.service or not args.env:
+            print("Error: --machine, --service, and --env required", file=sys.stderr)
             sys.exit(1)
-        port = allocate_port(args.machine, args.service)
+        port = allocate_port(args.machine, args.service, args.env)
         print(port)
 
 
