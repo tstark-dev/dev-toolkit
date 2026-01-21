@@ -40,7 +40,8 @@ def save_registry(registry: Dict) -> None:
 
 
 def add_service(name: str, env: str, machine: str, port: int,
-                service_type: str = "web-service", compose_file: Optional[str] = None) -> None:
+                service_type: str = "web-service", compose_file: Optional[str] = None,
+                project_name: Optional[str] = None) -> None:
     """Add or update a service in the registry"""
     registry = load_registry()
 
@@ -50,6 +51,10 @@ def add_service(name: str, env: str, machine: str, port: int,
             "type": service_type,
             "environments": {}
         }
+
+    # Update project_name if provided (backwards compatible)
+    if project_name:
+        registry[name]["project_name"] = project_name
 
     registry[name]["environments"][env] = {
         "machine": machine,
@@ -160,6 +165,7 @@ def main():
     parser.add_argument('--port', type=int, help='Port number')
     parser.add_argument('--type', default='web-service', help='Service type')
     parser.add_argument('--compose', help='Path to compose file')
+    parser.add_argument('--project-name', help='Project name (optional)')
     parser.add_argument('--status', help='Service status')
 
     args = parser.parse_args()
@@ -172,7 +178,8 @@ def main():
         if not all([args.name, args.env, args.machine, args.port]):
             print("Error: add requires --name, --env, --machine, and --port", file=sys.stderr)
             sys.exit(1)
-        add_service(args.name, args.env, args.machine, args.port, args.type, args.compose)
+        project_name = getattr(args, 'project_name', None)
+        add_service(args.name, args.env, args.machine, args.port, args.type, args.compose, project_name)
 
     elif args.action == 'get':
         if not args.name:

@@ -33,17 +33,18 @@ def generate_router_service(
     protocol: str,
     port: int,
     machine: str,
-    container_name: Optional[str] = None
+    container_name: Optional[str] = None,
+    internal_port: int = 9000
 ) -> Dict:
     """Generate a router and service configuration"""
 
     # Determine URL based on machine and container name
     if machine == "machine_11" and container_name:
-        # Use container notation for services on machine_11 (always port 9000)
+        # Use container notation for services on machine_11
         if protocol == "http":
-            url = f"http://{container_name}:9000"
+            url = f"http://{container_name}:{internal_port}"
         else:  # grpc
-            url = f"h2c://{container_name}:9000"
+            url = f"h2c://{container_name}:{internal_port}"
     else:
         # Use host IP:port for all other scenarios
         machine_ip = get_machine_ip(machine)
@@ -107,7 +108,8 @@ def upsert_config(
     machine: str,
     protocol: str = "http",
     container_name: Optional[str] = None,
-    allow_skip: bool = False
+    allow_skip: bool = False,
+    internal_port: int = 9000
 ) -> None:
     """Add or update Traefik configuration for a project environment"""
     if not TRAEFIK_CONFIG_DIR.exists():
@@ -141,7 +143,7 @@ def upsert_config(
 
     # Generate router and service config
     router, service = generate_router_service(
-        router_name, hostname, service_name, protocol, port, machine, container_name
+        router_name, hostname, service_name, protocol, port, machine, container_name, internal_port
     )
 
     # Add grpc transport if needed and not already present
@@ -264,6 +266,8 @@ def main():
     parser.add_argument('--protocol', default='http', choices=['http', 'grpc'],
                        help='Protocol (http or grpc)')
     parser.add_argument('--container-name', help='Container name (for machine_11 services)')
+    parser.add_argument('--internal-port', type=int, default=9000,
+                       help='Container internal port (default: 9000)')
     parser.add_argument('--allow-skip', action='store_true',
                        help='Allow skipping if Traefik config directory is missing')
 
@@ -285,7 +289,8 @@ def main():
             args.machine,
             args.protocol,
             args.container_name,
-            args.allow_skip
+            args.allow_skip,
+            args.internal_port
         )
 
     elif args.action == 'remove':

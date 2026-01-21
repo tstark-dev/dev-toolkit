@@ -242,6 +242,18 @@ def validate_allocations() -> None:
         for port, service in orphaned:
             print(f"  ⚠️  {port}: {service} (allocated but NOT running)")
 
+        # Bidirectional check: find running containers without allocations
+        allocated_services = set(registry[machine].values()) if machine in registry else set()
+        untracked_containers = []
+        for container in running_containers:
+            if container not in allocated_services:
+                untracked_containers.append(container)
+                total_issues += 1
+
+        # Print untracked containers
+        for container in untracked_containers:
+            print(f"  ⚠️  {container}: (running but NOT tracked in port allocator)")
+
         print()
 
     # Summary

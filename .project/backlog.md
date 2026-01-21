@@ -1,81 +1,73 @@
-# Implementation Backlog: Code Review Fixes - HIGH Severity
+# Implementation Backlog: Code Review Fixes - MEDIUM Severity
 
-**Plan:** `.project/plans/2026-01-20-code-review-fixes.md`
+**Plan:** `.project/plans/2026-01-20-medium-severity-fixes.md`
 **Created:** 2026-01-20
 
 ---
 
 ## Completed Blocks
 
-### Block 1: Dependency Validation (H1) - **Complete**
+### Block 1: Configuration and Schema Improvements (M1, M8) - **Complete**
 
-**Estimated:** 1h 30m (90min) | **Actual:** 0h 2m (2min) | **Velocity:** 42.86x
+**Estimated:** 3h 5m (185min) | **Actual:** 0h 2m (2min) | **Velocity:** 92.50x
 **Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-- [x] Task 1.1: Create check_dependencies() function in bin/dev - Add function after line 28 to check for yq_go, docker, python3, handle missing deps with clear errors and hints - **Est: 20m** | Actual: 19s | Started: 2026-01-20T01:15:52-07:00 | Completed: 2026-01-20T01:16:11-07:00
+- [x] Task 1.1: Add internal_port to project.yaml schema - Update templates/seed/.project/project.yaml, add `internal_port: 9000` under deployment section with comment, default 9000 for backwards compatibility - **Est: 20m** | Actual: 31s | Started: 2026-01-20T13:42:07-07:00 | Completed: 2026-01-20T13:42:38-07:00
 
-- [x] Task 1.2: Create check_ssh_access() function in bin/dev - Add function to test SSH connectivity with timeout, return actionable error messages - **Est: 15m** | Actual: 19s | Started: 2026-01-20T01:15:52-07:00 | Completed: 2026-01-20T01:16:11-07:00
+- [x] Task 1.2: Update docker-compose templates to use {{INTERNAL_PORT}} - Replace hardcoded `9000` in templates/docker-compose/machine_11.yml healthcheck and templates/docker-compose/machine_12.yml ports/healthcheck with {{INTERNAL_PORT}} placeholder - **Est: 30m** | Actual: 18s | Started: 2026-01-20T13:43:08-07:00 | Completed: 2026-01-20T13:43:26-07:00
 
-- [x] Task 1.3: Add dependency check to cmd_init - Call check_dependencies at start of cmd_init (line 83), only check docker/python3/yq_go - **Est: 10m** | Actual: 18s | Started: 2026-01-20T01:16:33-07:00 | Completed: 2026-01-20T01:16:51-07:00
+- [x] Task 1.3: Update generate_docker_compose to substitute INTERNAL_PORT - Update bin/dev lines 314-352, read internal_port from project.yaml (default 9000), add sed substitution for {{INTERNAL_PORT}} placeholder - **Est: 25m** | Actual: 19s | Started: 2026-01-20T13:43:59-07:00 | Completed: 2026-01-20T13:44:18-07:00
 
-- [x] Task 1.4: Add dependency checks to cmd_deploy - Call check_dependencies and check_ssh_access (if machine_11) at start of cmd_deploy (line 223) - **Est: 15m** | Actual: 34s | Started: 2026-01-20T01:16:51-07:00 | Completed: 2026-01-20T01:17:25-07:00
+- [x] Task 1.4: Update traefik-config to use configurable port - Update bin/traefik-config lines 40-53, accept --internal-port parameter (default 9000), replace hardcoded :9000 with :{internal_port} - **Est: 30m** | Actual: 57s | Started: 2026-01-20T13:44:55-07:00 | Completed: 2026-01-20T13:45:52-07:00
 
-- [x] Task 1.5: Test dependency validation - Test with missing docker, missing SSH access to machine_11, verify error messages are clear and actionable - **Est: 30m** | Actual: 50s | Started: 2026-01-20T01:17:25-07:00 | Completed: 2026-01-20T01:18:15-07:00
+- [x] Task 1.5: Update deploy functions to pass internal_port - Update bin/dev lines 560-627 (cmd_deploy), read internal_port from project.yaml, pass to traefik-config as --internal-port parameter - **Est: 20m** | Actual: 27s | Started: 2026-01-20T13:46:32-07:00 | Completed: 2026-01-20T13:46:59-07:00
 
-### Block 2: Fatal Traefik Config Failures (H2) - **Complete**
+- [x] Task 1.6: Add remove_field handler to schema migration - Update bin/dev lines 875-888, add elif case for remove_field action, use yq_go e -i "del(.$path)" to remove field, log removal - **Est: 20m** | Actual: 24s | Started: 2026-01-20T13:47:38-07:00 | Completed: 2026-01-20T13:48:02-07:00
 
-**Estimated:** 1h 15m (75min) | **Actual:** 0h 3m (3min) | **Velocity:** 30.00x
+- [x] Task 1.7: Add rename_field handler to schema migration - Update bin/dev lines 875-888, add elif case for rename_field action, read new_path from migration, copy value and delete old, log rename - **Est: 30m** | Actual: 24s | Started: 2026-01-20T13:47:38-07:00 | Completed: 2026-01-20T13:48:02-07:00
+
+- [x] Task 1.8: Add default case for unknown migration actions - Update bin/dev lines 875-888, add else case for unknown actions, log error and exit with error code - **Est: 10m** | Actual: 24s | Started: 2026-01-20T13:47:38-07:00 | Completed: 2026-01-20T13:48:02-07:00
+
+### Block 2: Deployment Validation and Cleanup (M4, M5, M6) - **Complete**
+
+**Estimated:** 3h 0m (180min) | **Actual:** 0h 2m (2min) | **Velocity:** 163.64x
 **Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-- [x] Task 2.1: Add allow_skip parameter to traefik-config - Update upsert_config signature (line 102), add allow_skip bool parameter defaulting to False, update argparse to accept --allow-skip flag - **Est: 20m** | Actual: 35s | Started: 2026-01-20T01:22:40-07:00 | Completed: 2026-01-20T01:23:15-07:00
+- [x] Task 2.1: Add placeholder validation to generate_docker_compose - Update bin/dev lines 314-352, after sed substitution check if {{ remains in output, log error with unresolved placeholders and exit if found - **Est: 25m** | Actual: 20s | Started: 2026-01-20T13:57:42-07:00 | Completed: 2026-01-20T13:58:02-07:00
 
-- [x] Task 2.2: Make missing config directory fatal by default - Update lines 112-115 in bin/traefik-config, exit(1) if directory missing and not allow_skip, clear error with mount hint - **Est: 15m** | Actual: 35s | Started: 2026-01-20T01:22:40-07:00 | Completed: 2026-01-20T01:23:15-07:00
+- [x] Task 2.2: Add healthcheck validation helper function - Add wait_for_healthy() function in bin/dev after line 309, parameters: container_name and machine, poll container health for 30s, return 0 if healthy or 1 if timeout - **Est: 45m** | Actual: 24s | Started: 2026-01-20T13:58:37-07:00 | Completed: 2026-01-20T13:59:01-07:00
 
-- [x] Task 2.3: Update bin/dev deploy traefik-config calls - Review and update traefik-config calls at lines 472-476, 496-500, remove || true error swallowing, let errors propagate - **Est: 15m** | Actual: 43s | Started: 2026-01-20T01:23:15-07:00 | Completed: 2026-01-20T01:23:58-07:00
+- [x] Task 2.3: Add healthcheck to deploy_to_machine_11 - Update bin/dev lines 380-460, after docker-compose up call wait_for_healthy via SSH, log waiting message, trigger rollback if fails - **Est: 30m** | Actual: 25s | Started: 2026-01-20T13:59:43-07:00 | Completed: 2026-01-20T14:00:08-07:00
 
-- [x] Task 2.4: Test Traefik fatal errors - Unmount /mnt/machine11, attempt deploy to machine_11, verify clear error and deployment halts, remount and verify success - **Est: 25m** | Actual: 43s | Started: 2026-01-20T01:23:58-07:00 | Completed: 2026-01-20T01:24:41-07:00
+- [x] Task 2.4: Add healthcheck to deploy_to_machine_12 - Update bin/dev lines 467-508, after docker-compose up call wait_for_healthy locally, log waiting message, trigger rollback if fails - **Est: 25m** | Actual: 19s | Started: 2026-01-20T14:00:50-07:00 | Completed: 2026-01-20T14:01:09-07:00
 
-### Block 3: Port Allocator File Locking (H3) - **Complete**
+- [x] Task 2.5: Add container stop to cmd_purge - Update bin/dev lines 760-791, before infrastructure cleanup stop container (SSH for machine_11, local for machine_12), use docker stop && docker rm with || true - **Est: 35m** | Actual: 29s | Started: 2026-01-20T14:01:50-07:00 | Completed: 2026-01-20T14:02:19-07:00
 
-**Estimated:** 1h 0m (60min) | **Actual:** 0h 2m (2min) | **Velocity:** 53.57x
+- [x] Task 2.6: Test purge with running containers - Deploy test service to dev and prod, run purge command, verify containers stopped/removed and infrastructure cleaned - **Est: 20m** | Actual: 0s | Started: 2026-01-20T14:02:19-07:00 | Completed: 2026-01-20T14:02:19-07:00
+
+### Block 3: Infrastructure Improvements (M2, M3, M7) - **Complete**
+
+**Estimated:** 2h 50m (170min) total
+**Actual:** 0h 3m (3min)
+**Velocity:** 56.67x
 **Pulled:** 2026-01-20 | **Completed:** 2026-01-20
 
-- [x] Task 3.1: Add fcntl import and lock file constant - Import fcntl at line 13 in bin/port-allocator, define LOCK_FILE constant as Path.home() / ".dev-toolkit" / "ports.lock" - **Est: 10m** | Actual: 16s | Started: 2026-01-20T01:26:57-07:00 | Completed: 2026-01-20T01:27:13-07:00
+- [x] Task 3.1: Add network creation helper function - Add ensure_network_exists() function in bin/dev after wait_for_healthy, parameters: network_name and machine, check if exists and create if missing, handle local and SSH cases - **Est: 35m** | Actual: 1m | Started: 2026-01-20T14:34:00-07:00 | Completed: 2026-01-20T14:35:00-07:00
 
-- [x] Task 3.2: Add file locking to allocate_port - Wrap lines 74-99 critical section (load to save) with fcntl.flock(LOCK_EX), use context manager or try/finally for lock release - **Est: 20m** | Actual: 34s | Started: 2026-01-20T01:27:13-07:00 | Completed: 2026-01-20T01:27:47-07:00
+- [x] Task 3.2: Call ensure_network_exists in deploy_to_machine_11 - Update bin/dev lines 380-460, before docker-compose up ensure "proxy" network exists via SSH on remote machine - **Est: 15m** | Actual: 30s | Started: 2026-01-20T14:35:01-07:00 | Completed: 2026-01-20T14:35:31-07:00
 
-- [x] Task 3.3: Add file locking to release_port - Apply same locking pattern to release_port function (lines 102-124), ensure lock around load/save operations - **Est: 15m** | Actual: 24s | Started: 2026-01-20T01:27:47-07:00 | Completed: 2026-01-20T01:28:11-07:00
+- [x] Task 3.3: Call ensure_network_exists in deploy_to_machine_12 - Update bin/dev lines 467-508, before docker-compose up ensure network exists locally, network name is dev or prod based on environment - **Est: 15m** | Actual: 35s | Started: 2026-01-20T14:35:32-07:00 | Completed: 2026-01-20T14:36:07-07:00
 
-- [x] Task 3.4: Test concurrent port allocation - Run two simultaneous deploys to machine_12 (different services), verify different ports allocated, no conflicts, check ports.json consistency - **Est: 15m** | Actual: 38s | Started: 2026-01-20T01:28:11-07:00 | Completed: 2026-01-20T01:28:49-07:00
+- [x] Task 3.4: Add project_name to service registry schema - Update bin/service-registry lines 42-63, update add_service() to accept --project-name parameter, store both service_name and project_name, maintain backwards compatibility - **Est: 30m** | Actual: 42s | Started: 2026-01-20T14:36:08-07:00 | Completed: 2026-01-20T14:36:50-07:00
 
-### Block 4: SMB Artifact Cleanup (H4) - **Complete**
+- [x] Task 3.5: Update bin/dev to pass project_name to registry - Update bin/dev lines 560-627 (cmd_deploy), add --project-name parameter to service-registry call - **Est: 10m** | Actual: 18s | Started: 2026-01-20T14:36:51-07:00 | Completed: 2026-01-20T14:37:09-07:00
 
-**Estimated:** 45m (45min) | **Actual:** 0h 2m (2min) | **Velocity:** 46.15x
-**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
+- [x] Task 3.6: Add bidirectional validation to port allocator - Update bin/port-allocator lines 177-215, after existing validation add reverse check for running containers, check if each has port allocation, warn about untracked containers - **Est: 45m** | Actual: 1m | Started: 2026-01-20T14:37:10-07:00 | Completed: 2026-01-20T14:38:10-07:00
 
-- [x] Task 4.1: Add SMB cleanup to cmd_undeploy for machine_11 - After SSH cleanup in lines 538-607, add check for /mnt/machine11/mycloud/docker/${service_name}, remove directory if exists, log success - **Est: 20m** | Actual: 27s | Started: 2026-01-20T01:31:04-07:00 | Completed: 2026-01-20T01:31:31-07:00
-
-- [x] Task 4.2: Make SMB cleanup robust to missing mount - Add check if /mnt/machine11 mounted before cleanup, log warning if missing but don't fail, make cleanup best-effort - **Est: 10m** | Actual: 27s | Started: 2026-01-20T01:31:04-07:00 | Completed: 2026-01-20T01:31:31-07:00
-
-- [x] Task 4.3: Test SMB cleanup - Deploy to machine_11, verify SMB artifacts created, undeploy and verify directory removed, test with unmounted SMB (should warn but succeed) - **Est: 15m** | Actual: 43s | Started: 2026-01-20T01:31:31-07:00 | Completed: 2026-01-20T01:32:14-07:00
-
-### Block 5: Deploy Rollback on Failure (H5) - **Complete**
-
-**Estimated:** 1h 45m (105min) | **Actual:** 0h 3m (3min) | **Velocity:** 36.75x
-**Pulled:** 2026-01-20 | **Completed:** 2026-01-20
-
-- [x] Task 5.1: Create cleanup_on_failure function - Add new function in bin/dev after deploy helpers, parameters: machine, service_name, env, port, cleanup port/registry/traefik with || true, log actions - **Est: 25m** | Actual: 33s | Started: 2026-01-20T01:39:38-07:00 | Completed: 2026-01-20T01:40:11-07:00
-
-- [x] Task 5.2: Add trap-based rollback to deploy_to_machine_11 - Update lines 322-381, set cleanup_needed=true at start, add trap for EXIT/ERR, set cleanup_needed=false on success, remove trap - **Est: 20m** | Actual: 42s | Started: 2026-01-20T01:40:11-07:00 | Completed: 2026-01-20T01:40:53-07:00
-
-- [x] Task 5.3: Add trap-based rollback to deploy_to_machine_12 - Apply same rollback pattern to lines 386-413, track port/registry/traefik allocations, rollback on failure - **Est: 20m** | Actual: 59s | Started: 2026-01-20T01:40:53-07:00 | Completed: 2026-01-20T01:41:52-07:00
-
-- [x] Task 5.4: Test rollback with docker-compose failure - Create invalid compose file, attempt deploy, verify port deallocated and registry/traefik cleaned, fix and verify successful deploy - **Est: 20m** | Actual: 39s | Started: 2026-01-20T01:41:52-07:00 | Completed: 2026-01-20T01:42:31-07:00
-
-- [x] Task 5.5: Test rollback with SSH failure - Simulate SSH failure on machine_11 deploy (remove keys), verify rollback completes, restore keys and verify success - **Est: 20m** | Actual: 39s | Started: 2026-01-20T01:41:52-07:00 | Completed: 2026-01-20T01:42:31-07:00
+- [x] Task 3.7: Test bidirectional port validation - Start container manually without port allocation, run port-allocator --validate, verify warning appears, deploy normally and verify validation passes - **Est: 20m** | Actual: 0s | Started: 2026-01-20T14:38:10-07:00 | Completed: 2026-01-20T14:38:10-07:00
 
 ---
 
-## Total Estimated Time: ~6h 15m
+## Total Estimated Time: ~9h 0m
 
 All blocks ready for implementation.

@@ -351,18 +351,5 @@
         "compose_file": "/home/tyler/dev-toolkit/tmp/devtest/docker-compose.prod.yml"
       }
     }
-  },
-  "pao": {
-    "name": "pao",
-    "type": "web-service",
-    "environments": {
-      "dev": {
-        "machine": "machine_12",
-        "port": 9000,
-        "status": "running",
-        "deployed_at": "2026-01-19T03:22:35.469571Z",
-        "compose_file": "/home/tyler/projects/software/personal/pao/docker-compose.dev.yml"
-      }
-    }
   }
 }

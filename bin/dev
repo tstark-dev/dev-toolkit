@@ -185,6 +185,7 @@ created: $(date +%Y-%m-%d)
 # Deployment config (set during /planning)
 deployment:
   protocol: null
+  internal_port: 9000  # Container internal port (default: 9000)
   dev:
     machine: null
     port: null
@@ -309,6 +310,87 @@ preflight_check_machine_11() {
 }
 
 # ============================================================
+# wait_for_healthy - Wait for container to become healthy
+# ============================================================
+wait_for_healthy() {
+    local container_name="$1"
+    local machine="$2"
+    local timeout=30
+    local elapsed=0
+
+    log_info "Waiting for container healthcheck..."
+
+    while [[ $elapsed -lt $timeout ]]; do
+        local health_status
+
+        if [[ "$machine" == "machine_11" ]]; then
+            # Check health on remote machine via SSH
+            local host=$(yq_go e ".machines.machine_11.host" "$TOOLKIT_DIR/config/machines.yaml")
+            local user=$(yq_go e ".machines.machine_11.user" "$TOOLKIT_DIR/config/machines.yaml")
+            health_status=$(ssh "${user}@${host}" "docker inspect --format='{{.State.Health.Status}}' $container_name 2>/dev/null" 2>/dev/null || echo "no-health")
+        else
+            # Check health on local machine
+            health_status=$(docker inspect --format='{{.State.Health.Status}}' "$container_name" 2>/dev/null || echo "no-health")
+        fi
+
+        if [[ "$health_status" == "healthy" ]]; then
+            log_success "Container is healthy"
+            return 0
+        elif [[ "$health_status" == "unhealthy" ]]; then
+            log_error "Container healthcheck failed"
+            return 1
+        fi
+
+        sleep 1
+        ((elapsed++))
+    done
+
+    log_error "Container healthcheck timed out after ${timeout}s"
+    return 1
+}
+
+# ============================================================
+# ensure_network_exists - Ensure Docker network exists
+# ============================================================
+ensure_network_exists() {
+    local network_name="$1"
+    local machine="$2"
+
+    if [[ "$machine" == "machine_11" ]]; then
+        # Check network on remote machine via SSH
+        local host=$(yq_go e ".machines.machine_11.host" "$TOOLKIT_DIR/config/machines.yaml")
+        local user=$(yq_go e ".machines.machine_11.user" "$TOOLKIT_DIR/config/machines.yaml")
+
+        if ssh "${user}@${host}" "docker network ls --format '{{.Name}}' | grep -q '^${network_name}$'" 2>/dev/null; then
+            log_info "Network '$network_name' exists on $machine"
+        else
+            log_info "Creating network '$network_name' on $machine"
+            if ssh "${user}@${host}" "docker network create $network_name" 2>/dev/null; then
+                log_success "Network '$network_name' created on $machine"
+            else
+                log_error "Failed to create network '$network_name' on $machine"
+                return 1
+            fi
+        fi
+    else
+        # Check network on local machine
+        if docker network ls --format '{{.Name}}' | grep -q "^${network_name}$" 2>/dev/null; then
+            log_info "Network '$network_name' exists locally"
+        else
+            log_info "Creating network '$network_name' locally"
+            if docker network create "$network_name" 2>/dev/null; then
+                log_success "Network '$network_name' created locally"
+            else
+                log_error "Failed to create network '$network_name' locally"
+                return 1
+            fi
+        fi
+    fi
+
+    return 0
+}
+
+# ============================================================
 # generate_docker_compose - Generate docker-compose file if missing
 # ============================================================
 generate_docker_compose() {
@@ -340,11 +422,27 @@ generate_docker_compose() {
         network_name="$env"   # dev or prod network on machine_12
     fi
 
+    # Read internal_port from project.yaml (default to 9000)
+    local internal_port=$(yq_go e '.deployment.internal_port' .project/project.yaml 2>/dev/null)
+    if [[ "$internal_port" == "null" ]] || [[ -z "$internal_port" ]]; then
+        internal_port="9000"
+    fi
+
     # Generate compose file from template
     local container_name="${service_name}-${env}"
     sed -e "s/{{CONTAINER_NAME}}/$container_name/g" \
         -e "s/{{NETWORK_NAME}}/$network_name/g" \
+        -e "s/{{INTERNAL_PORT}}/$internal_port/g" \
         "$template_file" > "$compose_file"
+
+    # Validate all placeholders were replaced
+    if grep -q "{{" "$compose_file"; then
+        log_error "Generated compose file contains unresolved placeholders:"
+        grep "{{" "$compose_file" | head -5
+        log_error "Template: $template_file"
+        rm -f "$compose_file"
+        exit 1
+    fi
 
     log_success "Generated $compose_file"
 }
@@ -413,10 +511,18 @@ deploy_to_machine_11() {
 
     # Build image locally
     log_info "Building image: $image_name"
-    docker build -t "$image_name" . || {
-        log_error "Failed to build image"
-        exit 1
-    }
+    if grep -q "mount=type=secret" Dockerfile && [ -n "$GITHUB_TOKEN" ]; then
+        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN"
+        echo "$GITHUB_TOKEN" | docker build --secret id=github_token,src=- -t "$image_name" . || {
+            log_error "Failed to build image"
+            exit 1
+        }
+    else
+        docker build -t "$image_name" . || {
+            log_error "Failed to build image"
+            exit 1
+        }
+    fi
 
     # Create deployment directory via SMB
     local deploy_dir="$smb_mount/$service_name"
@@ -447,12 +553,24 @@ deploy_to_machine_11() {
         exit 1
     }
 
+    # Ensure proxy network exists on remote
+    ensure_network_exists "proxy" "machine_11" || {
+        log_error "Failed to ensure network exists on remote"
+        exit 1
+    }
+
     # Start container on remote
     log_info "Starting container on $host..."
     ssh "${user}@${host}" "cd ${remote_docker_base}/${service_name} && docker-compose up -d" || {
         log_error "Failed to start container on remote"
         exit 1
     }
+
+    # Wait for container to become healthy
+    if ! wait_for_healthy "$container_name" "machine_11"; then
+        log_error "Container failed healthcheck - triggering rollback"
+        exit 1
+    fi
 
     log_success "Deployed $service_name to $env on $host"
 
@@ -482,14 +600,29 @@ deploy_to_machine_12() {
 
     # Build image locally
     log_info "Building image: $image_name"
-    docker build -t "$image_name" . || {
-        log_error "Failed to build image"
-        exit 1
-    }
+    if grep -q "mount=type=secret" Dockerfile && [ -n "$GITHUB_TOKEN" ]; then
+        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN"
+        echo "$GITHUB_TOKEN" | docker build --secret id=github_token,src=- -t "$image_name" . || {
+            log_error "Failed to build image"
+            exit 1
+        }
+    else
+        docker build -t "$image_name" . || {
+            log_error "Failed to build image"
+            exit 1
+        }
+    fi
 
     # Create temporary compose file with image instead of build
     local temp_compose=$(mktemp)
     sed "s|build: \.|image: $image_name|g" "docker-compose.${env}.yml" > "$temp_compose"
+
+    # Ensure network exists locally (network name based on environment)
+    ensure_network_exists "$env" "machine_12" || {
+        log_error "Failed to ensure network exists locally"
+        rm -f "$temp_compose"
+        exit 1
+    }
 
     # Start container locally
     log_info "Starting container..."
@@ -500,6 +633,14 @@ deploy_to_machine_12() {
     }
 
     rm -f "$temp_compose"
+
+    # Wait for container to become healthy
+    local container_name="${service_name}-${env}"
+    if ! wait_for_healthy "$container_name" "machine_12"; then
+        log_error "Container failed healthcheck - triggering rollback"
+        exit 1
+    fi
+
     log_success "Deployed $service_name to $env on machine_12:$port"
 
     # Deploy succeeded - disable cleanup trap
@@ -551,6 +692,12 @@ cmd_deploy() {
 
     log_info "Deploying $project_name to $env environment"
 
+    # Read internal_port from project.yaml (default to 9000)
+    local internal_port=$(yq_go e '.deployment.internal_port' .project/project.yaml 2>/dev/null)
+    if [[ "$internal_port" == "null" ]] || [[ -z "$internal_port" ]]; then
+        internal_port="9000"
+    fi
+
     # Allocate port if not assigned (skip for machine_11)
     if [[ "$machine" == "machine_11" ]]; then
         # No port needed - Traefik uses container name
@@ -578,7 +725,8 @@ cmd_deploy() {
         --env "$env" \
         --machine "$machine" \
         --port "$registry_port" \
-        --compose "$compose_file"
+        --compose "$compose_file" \
+        --project-name "$project_name"
 
     # Configure Traefik routing
     if [[ "$hostname" != "null" ]]; then
@@ -588,10 +736,11 @@ cmd_deploy() {
                 --project "$project_name" \
                 --env "$env" \
                 --hostname "$hostname" \
-                --port 9000 \
+                --port "$internal_port" \
                 --machine "$machine" \
                 --protocol "${protocol:-http}" \
-                --container-name "${service_name}-${env}"
+                --container-name "${service_name}-${env}" \
+                --internal-port "$internal_port"
         else
             # Use IP:PORT for machine_12
             "$TOOLKIT_DIR/bin/traefik-config" upsert \
@@ -600,7 +749,8 @@ cmd_deploy() {
                 --hostname "$hostname" \
                 --port "$port" \
                 --machine "$machine" \
-                --protocol "${protocol:-http}"
+                --protocol "${protocol:-http}" \
+                --internal-port "$internal_port"
         fi
     fi
 
@@ -775,6 +925,20 @@ with open('$registry_file', 'r') as f:
 print(registry.get('$service_name', {}).get('$env', {}).get('port', 'null'))
 " 2>/dev/null)
 
+            # Stop and remove container
+            local container_name="${service_name}-${env}"
+            if [[ "$machine" == "machine_11" ]]; then
+                # Stop container on remote machine via SSH
+                local host=$(yq_go e ".machines.machine_11.host" "$TOOLKIT_DIR/config/machines.yaml")
+                local user=$(yq_go e ".machines.machine_11.user" "$TOOLKIT_DIR/config/machines.yaml")
+                log_info "Stopping container $container_name on $host..."
+                ssh "${user}@${host}" "docker stop $container_name && docker rm $container_name" 2>/dev/null || true
+            else
+                # Stop container on local machine
+                log_info "Stopping container $container_name..."
+                docker stop "$container_name" && docker rm "$container_name" 2>/dev/null || true
+            fi
+
             # Remove Traefik config (try both possible project names)
             "$TOOLKIT_DIR/bin/traefik-config" remove \
                 --project "$service_name" \
@@ -885,6 +1049,30 @@ cmd_update_schema() {
                 else
                     yq_go e -i ".$path = \"$default\"" .project/project.yaml
                 fi
+            elif [[ "$action" == "remove_field" ]]; then
+                echo "  - $path (removed)"
+                echo "    Description: $description"
+                echo ""
+
+                # Remove the field from project.yaml
+                yq_go e -i "del(.$path)" .project/project.yaml
+            elif [[ "$action" == "rename_field" ]]; then
+                local new_path=$(yq_go e ".changes[$i].new_path" "$migration_file")
+                echo "  ~ $path → $new_path (renamed)"
+                echo "    Description: $description"
+                echo ""
+
+                # Copy value from old path to new path, then delete old
+                local value=$(yq_go e ".$path" .project/project.yaml)
+                if [[ "$value" =~ ^[0-9]+$ ]]; then
+                    yq_go e -i ".$new_path = $value" .project/project.yaml
+                else
+                    yq_go e -i ".$new_path = \"$value\"" .project/project.yaml
+                fi
+                yq_go e -i "del(.$path)" .project/project.yaml
+            else
+                log_error "Unknown migration action: $action"
+                exit 1
             fi
         done
 
