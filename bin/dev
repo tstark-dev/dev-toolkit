@@ -391,6 +391,39 @@ ensure_network_exists() {
 }
 
 # ============================================================
+# cleanup_on_failure - Rollback infrastructure on failed deploy
+# ============================================================
+cleanup_on_failure() {
+    local machine="$1"
+    local service_name="$2"
+    local env="$3"
+    local port="${4:-}"
+    local project_name="${5:-}"
+
+    log_warn "Deploy failed, rolling back infrastructure changes..."
+
+    # Release port allocation (best-effort)
+    if [[ -n "$port" ]] && [[ "$port" != "null" ]]; then
+        log_info "Releasing port $port..."
+        "$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --port "$port" --release 2>/dev/null || true
+    fi
+
+    # Remove service registry entry (best-effort)
+    if [[ -n "$service_name" ]] && [[ "$service_name" != "null" ]]; then
+        log_info "Removing registry entry for $service_name..."
+        "$TOOLKIT_DIR/bin/service-registry" remove "$service_name" --env "$env" 2>/dev/null || true
+    fi
+
+    # Remove Traefik config (best-effort)
+    if [[ -n "$project_name" ]] && [[ "$project_name" != "null" ]]; then
+        log_info "Removing Traefik config for $project_name..."
+        "$TOOLKIT_DIR/bin/traefik-config" remove --project "$project_name" --env "$env" 2>/dev/null || true
+    fi
+
+    log_warn "Rollback complete. Infrastructure changes have been reverted."
+}
+
+# ============================================================
 # generate_docker_compose - Generate docker-compose file if missing
 # ============================================================
 generate_docker_compose() {
@@ -495,7 +528,7 @@ deploy_to_machine_11() {
     # Setup rollback trap for failures
     cleanup_trap() {
         if [[ "$cleanup_needed" == "true" ]]; then
-            cleanup_on_failure "$project_name" "$service_name" "$env" "machine_11" "$port"
+            cleanup_on_failure "machine_11" "$service_name" "$env" "$port" "$project_name"
         fi
     }
     trap cleanup_trap EXIT ERR
@@ -593,7 +626,7 @@ deploy_to_machine_12() {
     # Setup rollback trap for failures
     cleanup_trap() {
         if [[ "$cleanup_needed" == "true" ]]; then
-            cleanup_on_failure "$project_name" "$service_name" "$env" "machine_12" "$port"
+            cleanup_on_failure "machine_12" "$service_name" "$env" "$port" "$project_name"
         fi
     }
     trap cleanup_trap EXIT ERR
@@ -806,6 +839,16 @@ cmd_undeploy() {
     local hostname=$(yq_go e ".deployment.$env.traefik_hostname" .project/project.yaml)
 
     log_info "Undeploying $project_name from $env environment"
+
+    # Cleanup sequence:
+    # 1. Stop container (docker-compose down)
+    # 2. SSH cleanup: Remove remote artifacts (docker image, tar, compose file)
+    # 3. SMB cleanup: Remove local SMB mount artifacts
+    #
+    # Why both SSH and SMB cleanup?
+    # - SSH cleanup: Removes artifacts on remote machine (docker images, tar files)
+    # - SMB cleanup: Removes local cached copies accessed via SMB mount
+    # - Both are needed to fully clean up all artifacts
 
     # Stop and remove container
     if [[ -f "docker-compose.${env}.yml" ]]; then

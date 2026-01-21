@@ -58,10 +58,16 @@ Generate comprehensive project status report.
 
 [If project is deployable service:]
 **Dev Environment (machine_XX):**
-- [service-name] - Port XXXX ([status])
+- [service-name] - Port XXXX - [container status: running (healthy/unhealthy) | not running] - [routing: configured | not configured]
 
 **Prod Environment (machine_XX):**
-- [service-name] - Port XXXX ([status])
+- [service-name] - Port XXXX - [container status] - [routing status]
+
+[Status examples:]
+- "Port 9000 - running (healthy) - routing configured"
+- "Port 9000 - not running - routing configured"
+- "Port 9000 - running (unhealthy) - routing configured"
+- "Not tracked - running - routing not configured"
 
 [If project is not deployable:]
 **Not applicable** - [brief explanation]
@@ -83,8 +89,10 @@ Generate comprehensive project status report.
   - Summarize key coverage points (3-6 bullet points)
 
 ### Related Plan
-- Parse discovery file or backlog header for plan reference
-- Show plan file path
+- Check backlog header for `**Plan:**` reference (primary source)
+- If no backlog, search plan files for discovery date/topic match
+- Parse discovery file for related plan mentions
+- Show plan file path if found, otherwise state "No related plan"
 
 ### Backlog Status
 - Read `.project/backlog.md`
@@ -105,7 +113,12 @@ Generate comprehensive project status report.
 - **For other projects:** Read `.project/project.yaml` for service_name
 - Filter registry to show only current project's deployments
 - Group by environment (dev/prod) and machine
-- Show: service name, port, status
+- **Status determination:**
+  1. Check `docker ps` to verify container is running
+  2. If in registry but container not running: "routing configured, service not running"
+  3. If container running but not in registry: "service running but not tracked"
+  4. If both present: Show container health status (healthy/unhealthy/starting)
+- Show: service name, port, container status, routing status
 - **Special case:** If project is not a deployable service (CLI tool, library, etc.), state "Not applicable" with brief explanation
 
 ### Recommended Next Step
