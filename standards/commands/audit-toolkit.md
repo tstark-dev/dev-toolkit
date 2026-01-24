@@ -1,257 +1,168 @@
 # Audit Toolkit Alignment
 
-**Purpose:** Analyze drift between current project and dev-toolkit standards.
+**Purpose:** Analyze project alignment with dev-toolkit standards. Write machine-readable report for `/migrate-toolkit`.
 
-**DO NOT make any changes.** This command only reports findings.
-
----
-
-## Execution Flow
-
-### 1. Verify Project Type
-
-Check if this is a dev-toolkit managed project:
-- Must have `.project/project.yaml`
-- Must have `.claude/commands/` directory
-
-If either missing:
-```
-ERROR: Not a dev-toolkit managed project
-
-This project appears to pre-date dev-toolkit or was created manually.
-Manual migration required - consult with user on approach.
-```
-Stop execution.
+**This command makes NO changes.** Run `/migrate-toolkit` to apply fixes.
 
 ---
 
-### 2. Load Reference Standards
+## What It Checks
 
-Read the following from `~/dev-toolkit/`:
-- `standards/commands/*.md` - All current command specs
-- `templates/seed/.claude/` structure
-- `templates/seed/.project/` structure
-- `templates/seed/CLAUDE.md` template
-- `CLAUDE_START_HERE.md` - Current documentation
-
----
-
-### 3. Analyze Command Drift
-
-For each file in `~/dev-toolkit/standards/commands/*.md`:
-
-**Check A: File exists in project?**
-- Missing → Mark as MISSING
-- Exists → Proceed to Check B
-
-**Check B: Is it a pointer or standalone copy?**
-- Check if first line contains `@~/dev-toolkit/`
-- If yes → Mark as POINTER (deprecated model)
-- If no → Proceed to Check C
-
-**Check C: Content matches?**
-- Run `diff` to compare
-- Same → Mark as CURRENT
-- Different → Mark as OUTDATED, capture line count diff
-
-**Output format:**
-```
-COMMANDS:
-
-MISSING (not in project):
-  - generate-onboarding.md
-
-POINTER (deprecated model - should be standalone copies):
-  - startup.md
-  - planning.md
-  - discovery.md
-  (All pointer files need conversion to standalone copies for stability)
-
-OUTDATED (different from standards):
-  - planning.md (+73 lines, major changes)
-  - checkpoint.md (+13 lines, minor UX improvements)
-
-CURRENT (up to date):
-  - backlog.md
-  - implement.md
-  - code-review.md
-```
+1. **Directories** - Required dirs exist? Deprecated dirs removed?
+2. **Commands** - Match current standards? (any difference = needs refresh)
+3. **Files** - Required files present?
+4. **Templates** - Match current versions?
+5. **Schema version** - project.yaml schema_version matches current?
 
 ---
 
-### 4. Analyze Directory Structure
+## Execution
 
-Compare project structure against seed template:
+### 1. Check Project Type
 
-**Expected directories:**
 ```
-.project/
-├── plans/
-├── sessions/       # NOT checkpoints
-├── discoveries/
-└── reviews/
-
-.claude/
-├── commands/
-├── hooks/
-└── templates/      # NOT at .project/review-template.md
+.project/project.yaml exists?
+.claude/commands/ exists?
 ```
 
-**Report:**
-- Extra directories (legacy/unused)
-- Missing expected directories
-- Files in wrong locations
-
-**Output format:**
-```
-STRUCTURE:
-
-EXTRA (legacy/unused):
-  - .project/checkpoints/ (empty, replaced by sessions/)
-
-MISPLACED FILES:
-  - .project/review-template.md → should be .claude/templates/review-checklist.md
-
-MISSING:
-  - .claude/templates/ directory
-```
+- **Both exist** → Standard audit
+- **Either missing** → Legacy project analysis
 
 ---
 
-### 5. Analyze CLAUDE.md Content
+### 2. Standard Audit
 
-Read project's `CLAUDE.md` and check:
+#### Directories
 
-**A. Available Commands list**
-- Compare against current seed template
-- Report missing commands
-- Report outdated command descriptions
+Check against `~/dev-toolkit/standards/project-structure.yaml`:
 
-**B. Project status line**
-- If `project.yaml` has `type: <actual-type>` but CLAUDE.md says "type not yet determined"
-- Flag as outdated
+**Required:**
+- `.project/plans`
+- `.project/sessions`
+- `.project/reviews`
+- `.project/discoveries`
+- `.claude/commands`
+- `.claude/hooks`
+- `.claude/templates`
 
-**Output format:**
-```
-CLAUDE.md:
+**Deprecated:**
+- `.project/checkpoints`
 
-OUTDATED CONTENT:
-  - Status line shows "type not yet determined" but project.yaml has type: cli-tool
+#### Commands
 
-MISSING COMMANDS:
-  - /startup (should be listed first)
-  - /audit-toolkit
-  - /migrate-toolkit
-```
+Compare every file in `~/dev-toolkit/standards/commands/` to `.claude/commands/`.
 
----
+Any missing or mismatched file = needs refresh.
 
-### 6. Analyze Schema Version
+#### Files
 
-Check `.project/project.yaml`:
+Check these exist:
+- `.project/project.yaml`
+- `.project/session.yaml`
+- `CLAUDE.md`
+- `README.md`
+- `.gitignore`
+
+#### Templates
+
+Check `.claude/templates/review-checklist.md`:
+- Exists?
+- Matches `~/dev-toolkit/docs/reference/code-review-checklist.md`?
+
+#### Schema Version
+
 ```bash
-current_schema=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
-project_schema=$(yq e '.schema_version' .project/project.yaml)
-```
-
-If versions differ:
-```
-SCHEMA:
-
-OUTDATED: project.yaml schema v$project_schema (current: v$current_schema)
-ACTION: Run `dev update-schema` to migrate
-```
-
-Otherwise:
-```
-SCHEMA:
-
-CURRENT: v$current_schema
+current=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
+project=$(yq e '.schema_version' .project/project.yaml)
 ```
 
 ---
 
-### 7. Present Complete Report
+### 3. Write Report
 
-Combine all findings into single report:
+Save to `.project/toolkit-audit.yaml`:
 
-```
-╔══════════════════════════════════════════════════════════════╗
-║              DEV-TOOLKIT ALIGNMENT AUDIT                     ║
-╠══════════════════════════════════════════════════════════════╣
-║  Project: <project-name>                                     ║
-║  Audited: <timestamp>                                        ║
-╚══════════════════════════════════════════════════════════════╝
+```yaml
+type: standard
+project: <name>
+date: <timestamp>
 
-[COMMANDS section]
+directories:
+  missing:
+    - .claude/templates
+  deprecated:
+    - .project/checkpoints
 
-[STRUCTURE section]
+commands: REFRESH  # or OK
 
-[CLAUDE.md section]
+files:
+  missing:
+    - .project/session.yaml
 
-[SCHEMA section]
+templates: UPDATE  # or OK or MISSING
 
-──────────────────────────────────────────────────────────────
-
-SUMMARY:
-  - X commands using pointer model (deprecated)
-  - Y commands outdated
-  - Z commands missing
-  - N structural issues
-  - Schema version: <status>
-
-NEXT STEPS:
-  1. Review findings above
-  2. Run /migrate-toolkit to apply updates interactively
-     (or manually update specific items)
+schema:
+  current: "1.0"
+  project: "0.9"
+  status: UPDATE  # or OK
 ```
 
-**Save report to:** `.project/toolkit-audit.md` for reference
+If everything is OK:
+
+```yaml
+type: standard
+project: <name>
+date: <timestamp>
+
+directories:
+  missing: []
+  deprecated: []
+
+commands: OK
+
+files:
+  missing: []
+
+templates: OK
+
+schema:
+  current: "1.0"
+  project: "1.0"
+  status: OK
+```
 
 ---
 
-## Important Notes
+### 4. Legacy Project Analysis
 
-- **Read-only operation** - Make ZERO changes to files
-- **Comprehensive** - Check everything, report everything
-- **Clear presentation** - Use consistent formatting
-- **Actionable** - User should know exactly what's different
+If project lacks dev-toolkit structure:
+
+```yaml
+type: legacy
+project: <name>
+date: <timestamp>
+
+missing_structure:
+  - .project/project.yaml
+  - .claude/commands/
+
+documents:
+  discovery:
+    - ARCHITECTURE.md
+  plan:
+    - ROADMAP.md
+    - TODO.md
+  hybrid:
+    - NOTES.md
+  other:
+    - README.md
+    - API.md
+```
 
 ---
 
-## Edge Cases
+## Important
 
-**Pointer files found:**
-- Always report as POINTER (deprecated model)
-- Pointer files auto-update with standards → unstable
-- Current model: standalone copies → stable/predictable
-- Migration should convert pointers to full copies
-
-**User modified a command file:**
-- Still report as OUTDATED
-- Note in report: "May contain custom modifications"
-- User decides whether to overwrite during migration
-
-**Project has extra commands:**
-- Ignore (custom project-specific commands are fine)
-- Don't report as drift
-
-**Standards removed a command:**
-- Don't report (we never delete from projects)
-
-**No drift found:**
-```
-╔══════════════════════════════════════════════════════════════╗
-║              DEV-TOOLKIT ALIGNMENT AUDIT                     ║
-╠══════════════════════════════════════════════════════════════╣
-║  Project: <project-name>                                     ║
-║  Audited: <timestamp>                                        ║
-╚══════════════════════════════════════════════════════════════╝
-
-✓ All commands current
-✓ Structure aligned
-✓ CLAUDE.md up to date
-✓ Schema version current
-
-No action needed - project is fully aligned with dev-toolkit standards.
-```
+- **Read-only** - Makes no changes
+- **Machine-readable** - YAML format for migrate-toolkit to parse
+- **Report is the contract** - migrate-toolkit reads this exact format

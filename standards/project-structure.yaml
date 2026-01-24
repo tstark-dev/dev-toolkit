@@ -1,0 +1,39 @@
+# Project Structure Schema
+# Authoritative definition of dev-toolkit managed project structure
+# Used by: audit-toolkit, migrate-toolkit, dev init
+
+# Directory structure - all paths relative to project root
+directories:
+  required:
+    - .project/plans
+    - .project/sessions
+    - .project/reviews
+    - .project/discoveries
+    - .claude/commands
+    - .claude/hooks
+    - .claude/templates
+
+  deprecated:
+    - .project/checkpoints  # Replaced by .project/sessions
+
+# Required files
+files:
+  required:
+    - .project/project.yaml   # Created by bin/dev init from standards/schemas/project.yaml
+    - .project/session.yaml   # Created by bin/dev init from standards/schemas/session.yaml
+    - CLAUDE.md
+    - README.md
+    - .gitignore
+
+# Command files
+# Source: ~/dev-toolkit/standards/commands/*.md
+# Destination: .claude/commands/*.md
+# Rule: Must be exact copies. Any mismatch = refresh all.
+commands:
+  source: standards/commands
+  destination: .claude/commands
+
+# Template files
+templates:
+  - source: docs/reference/code-review-checklist.md
+    destination: .claude/templates/review-checklist.md

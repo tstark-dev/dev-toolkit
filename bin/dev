@@ -146,9 +146,6 @@ cmd_init() {
     mkdir -p "$project_path"
     cp -r "$TEMPLATES_DIR/seed/." "$project_path/"
 
-    # Create .project structure
-    mkdir -p "$project_path/.project/"{plans,sessions,checkpoints,reviews,discoveries}
-
     # Copy all commands from standards directory
     if [[ -d "$TOOLKIT_DIR/standards/commands" ]]; then
         mkdir -p "$project_path/.claude/commands"
@@ -173,50 +170,15 @@ cmd_init() {
     # Update CLAUDE.md standards path
     sed -i "s|{{TOOLKIT_PATH}}|$TOOLKIT_DIR|g" "$project_path/CLAUDE.md"
 
-    # Create project.yaml
-    cat > "$project_path/.project/project.yaml" << EOF
-# Project metadata
-schema_version: "1.0"
-type: pending
-name: $project_name
-service_name: $package_name
-created: $(date +%Y-%m-%d)
+    # Create project.yaml from schema template
+    cp "$TOOLKIT_DIR/standards/schemas/project.yaml" "$project_path/.project/project.yaml"
+    sed -i "s|{{NAME}}|$project_name|g" "$project_path/.project/project.yaml"
+    sed -i "s|{{SERVICE_NAME}}|$package_name|g" "$project_path/.project/project.yaml"
+    sed -i "s|{{DATE}}|$(date +%Y-%m-%d)|g" "$project_path/.project/project.yaml"
 
-# Deployment config (set during /planning)
-deployment:
-  protocol: null
-  internal_port: 9000  # Container internal port (default: 9000)
-  dev:
-    machine: null
-    port: null
-    traefik_hostname: null
-  prod:
-    machine: null
-    port: null
-    traefik_hostname: null
-EOF
-
-    # Create session.yaml
-    cat > "$project_path/.project/session.yaml" << EOF
-# Session state
-started: "$(date -Iseconds)"
-last_updated: "$(date -Iseconds)"
-update_source: "auto"
-mode: idle
-
-focus:
-  task: ""
-  plan_ref: ""
-  files: []
-
-decisions: []
-blockers: []
-next:
-  - "Run /planning to begin project planning"
-
-notes: |
-  Project initialized. Type will be determined during /planning.
-EOF
+    # Create session.yaml from schema template
+    cp "$TOOLKIT_DIR/standards/schemas/session.yaml" "$project_path/.project/session.yaml"
+    sed -i "s|{{TIMESTAMP}}|$(date -Iseconds)|g" "$project_path/.project/session.yaml"
 
     cd "$project_path"
 
@@ -279,6 +241,32 @@ Seed project - type determined during /planning"
 }
 
 # ============================================================
+# ensure_github_token - Get GITHUB_TOKEN from env or gh CLI
+# ============================================================
+ensure_github_token() {
+    # If GITHUB_TOKEN already set, use it
+    if [[ -n "$GITHUB_TOKEN" ]]; then
+        return 0
+    fi
+
+    # Try to get token from gh CLI
+    if command -v gh &>/dev/null; then
+        GITHUB_TOKEN=$(gh auth token 2>/dev/null)
+        if [[ -n "$GITHUB_TOKEN" ]]; then
+            export GITHUB_TOKEN
+            return 0
+        fi
+    fi
+
+    # No token available
+    log_error "GITHUB_TOKEN not found and gh CLI not authenticated"
+    log_error "Either:"
+    log_error "  1. Run: gh auth login"
+    log_error "  2. Export token: export GITHUB_TOKEN=your_token"
+    exit 1
+}
+
+# ============================================================
 # preflight_check_machine_11 - Verify machine_11 is accessible
 # ============================================================
 preflight_check_machine_11() {
@@ -315,7 +303,7 @@ preflight_check_machine_11() {
 wait_for_healthy() {
     local container_name="$1"
     local machine="$2"
-    local timeout=30
+    local timeout=90
     local elapsed=0
 
     log_info "Waiting for container healthcheck..."
@@ -481,39 +469,6 @@ generate_docker_compose() {
 }
 
 # ============================================================
-# cleanup_on_failure - Rollback infrastructure changes on failed deploy
-# ============================================================
-cleanup_on_failure() {
-    local project_name="$1"
-    local service_name="$2"
-    local env="$3"
-    local machine="$4"
-    local port="$5"
-
-    log_warn "Deploy failed - rolling back infrastructure changes..."
-
-    # Deallocate port if allocated
-    if [[ -n "$port" ]] && [[ "$port" != "null" ]] && [[ -n "$machine" ]]; then
-        log_info "Releasing port $port on $machine..."
-        "$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --port "$port" --release 2>/dev/null || true
-    fi
-
-    # Remove service registry entry
-    if [[ -n "$service_name" ]]; then
-        log_info "Removing service registry entry..."
-        "$TOOLKIT_DIR/bin/service-registry" remove "$service_name" --env "$env" 2>/dev/null || true
-    fi
-
-    # Remove Traefik config
-    if [[ -n "$project_name" ]]; then
-        log_info "Removing Traefik config..."
-        "$TOOLKIT_DIR/bin/traefik-config" remove --project "$project_name" --env "$env" 2>/dev/null || true
-    fi
-
-    log_warn "Rollback complete - infrastructure cleaned up"
-}
-
-# ============================================================
 # deploy_to_machine_11 - Deploy to machine_11 (remote via SSH)
 # ============================================================
 deploy_to_machine_11() {
@@ -544,12 +499,21 @@ deploy_to_machine_11() {
 
     # Build image locally
     log_info "Building image: $image_name"
-    if grep -q "mount=type=secret" Dockerfile && [ -n "$GITHUB_TOKEN" ]; then
-        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN"
-        echo "$GITHUB_TOKEN" | docker build --secret id=github_token,src=- -t "$image_name" . || {
+    if grep -q "mount=type=secret" Dockerfile; then
+        ensure_github_token
+        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN (${#GITHUB_TOKEN} chars)"
+
+        # Use temp file for secret (stdin doesn't work reliably in scripts)
+        local secret_file=$(mktemp)
+        echo -n "$GITHUB_TOKEN" > "$secret_file"
+
+        docker build --secret id=github_token,src="$secret_file" -t "$image_name" . || {
+            rm -f "$secret_file"
             log_error "Failed to build image"
             exit 1
         }
+
+        rm -f "$secret_file"
     else
         docker build -t "$image_name" . || {
             log_error "Failed to build image"
@@ -633,12 +597,21 @@ deploy_to_machine_12() {
 
     # Build image locally
     log_info "Building image: $image_name"
-    if grep -q "mount=type=secret" Dockerfile && [ -n "$GITHUB_TOKEN" ]; then
-        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN"
-        echo "$GITHUB_TOKEN" | docker build --secret id=github_token,src=- -t "$image_name" . || {
+    if grep -q "mount=type=secret" Dockerfile; then
+        ensure_github_token
+        log_info "Dockerfile requires secrets - passing GITHUB_TOKEN (${#GITHUB_TOKEN} chars)"
+
+        # Use temp file for secret (stdin doesn't work reliably in scripts)
+        local secret_file=$(mktemp)
+        echo -n "$GITHUB_TOKEN" > "$secret_file"
+
+        docker build --secret id=github_token,src="$secret_file" -t "$image_name" . || {
+            rm -f "$secret_file"
             log_error "Failed to build image"
             exit 1
         }
+
+        rm -f "$secret_file"
     else
         docker build -t "$image_name" . || {
             log_error "Failed to build image"
@@ -646,9 +619,13 @@ deploy_to_machine_12() {
         }
     fi
 
-    # Create temporary compose file with image instead of build
+    # Create temporary compose file with image instead of build and absolute paths
     local temp_compose=$(mktemp)
-    sed "s|build: \.|image: $image_name|g" "docker-compose.${env}.yml" > "$temp_compose"
+    local project_dir=$(pwd)
+    sed -e "s|build: \.|image: $image_name|g" \
+        -e "s|- \.env\.${env}|- $project_dir/.env.${env}|g" \
+        -e "s|- \./|- $project_dir/|g" \
+        "docker-compose.${env}.yml" > "$temp_compose"
 
     # Ensure network exists locally (network name based on environment)
     ensure_network_exists "$env" "machine_12" || {

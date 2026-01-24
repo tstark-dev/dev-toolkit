@@ -1,0 +1,27 @@
+# Project Metadata Schema
+# Source of truth for .project/project.yaml format
+# Used by: bin/dev init
+#
+# Placeholders (replaced by bin/dev init):
+#   {{NAME}} - project name
+#   {{SERVICE_NAME}} - package/service name
+#   {{DATE}} - creation date (YYYY-MM-DD)
+
+schema_version: "1.0"
+type: pending
+name: "{{NAME}}"
+service_name: "{{SERVICE_NAME}}"
+created: "{{DATE}}"
+
+# Deployment config (set during /planning)
+deployment:
+  protocol: null
+  internal_port: 9000  # Container internal port (default: 9000)
+  dev:
+    machine: null
+    port: null
+    traefik_hostname: null
+  prod:
+    machine: null
+    port: null
+    traefik_hostname: null

@@ -1,6 +1,6 @@
 # Dev-Toolkit System Overview
 
-**Last Updated:** 2026-01-14
+**Last Updated:** 2026-01-24
 **Maintenance:** Update when architecture changes, not every session
 
 ---
@@ -31,14 +31,15 @@ User
 Project Structure:
   .project/
     ├── project.yaml ──→ Deployment config
-    ├── session.yaml ──→ Current state
     ├── plans/ ────────→ Implementation plans
-    └── sessions/ ─────→ Session handoffs
+    ├── sessions/ ─────→ Session handoffs
+    ├── reviews/ ──────→ Code review reports
+    └── discoveries/ ──→ Archived discovery docs
 
-  .claude/commands/
-    ├── discovery.md ──→ /discovery (explore idea)
-    ├── planning.md ───→ /planning (create plan)
-    └── implement.md ──→ /implement (execute plan)
+  .claude/
+    ├── commands/ ─────→ Full copies from standards/commands/
+    ├── hooks/ ────────→ Claude hooks
+    └── templates/ ────→ Review checklist, etc.
 
 State Management:
   ~/.dev-toolkit/ports.json ──────→ Port allocations
@@ -57,10 +58,9 @@ State Management:
 - **traefik-config** - Generate Traefik YAML routing configs (HTTP/gRPC)
 - **claude-start** - Smart launcher: detects venvs, loads custom prompts
 
-### Standards (standards/commands/)
-- **discovery.md** - Spec for /discovery command (explore project idea)
-- **planning.md** - Spec for /planning command (create implementation plans)
-- **implement.md** - Spec for /implement command (execute approved plans)
+### Standards (standards/)
+- **commands/*.md** - Slash command specifications (discovery, planning, implement, etc.)
+- **project-structure.yaml** - Authoritative schema for project structure (used by audit-toolkit)
 
 ### Templates (templates/)
 - **seed/** - Minimal starter template with .project/, .claude/, docker-compose files
@@ -161,8 +161,16 @@ State Management:
 
 ## Current Status Summary
 
-**Working:** Project init, port allocation, service registry, Traefik config, local deployment (machine_12), complete slash command workflow
+**Working:**
+- Project init (copies command files from standards)
+- Port allocation, service registry, Traefik config
+- Full deployment to both machine_11 and machine_12
+- Complete slash command workflow
+- Code review system
+- Audit and migration tools for project alignment
 
-**In Progress:** Remote SSH deployment (machine_11)
-
-**Planned:** Archive/cleanup commands, full documentation suite
+**Architecture:**
+- Commands are standalone copies (projects get full files, updates opt-in)
+- Structure defined in `standards/project-structure.yaml`
+- Automated drift detection via `/audit-toolkit`
+- Interactive migration via `/migrate-toolkit`

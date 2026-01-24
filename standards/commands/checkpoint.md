@@ -45,7 +45,16 @@ Create a timestamped markdown file in `.project/sessions/` with a concise summar
 
 **CRITICAL:** Generate an actual concise summary, not a placeholder. You have full context of this session.
 
-### 2. Update Pointer File
+### 2. Archive Completed Plans
+
+Check `.project/plans/` for any plans with `status: completed`:
+- Read each plan file to check status line
+- If status is "completed", move to `.project/plans/archive/`
+- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/plans/archive/`
+- Skip plans already in archive directory
+- This is a cleanup step - ensures old completed plans don't clutter active plans list
+
+### 3. Update Pointer File
 
 Create or overwrite `.project/sessions/latest-summary.md` with a pointer to the archive:
 
@@ -57,7 +66,7 @@ See: .project/sessions/YYYY-MM-DD_HHMMSS.md
 
 Replace `YYYY-MM-DD_HHMMSS.md` with the actual archive filename created in step 1.
 
-### 3. Display Completion Banner
+### 4. Display Completion Banner
 
 After all checkpoint files are written, display this banner:
 

@@ -259,30 +259,39 @@ Slash commands available in dev-toolkit projects.
 ```
 
 **What it does:**
-- Compares command files against current standards
-- Checks directory structure alignment
-- Validates CLAUDE.md content and command list
+
+**For dev-toolkit managed projects:**
+- Reads `standards/project-structure.yaml` for authoritative expectations
+- Checks directory structure against schema
+- Classifies command files as CURRENT/POINTER/OUTDATED/CUSTOM/MISSING
+- Reports diffs for custom-modified files
 - Verifies schema version
-- Saves comprehensive report to `.project/toolkit-audit.md`
+- Saves report to `.project/toolkit-audit.md`
+
+**For legacy/manual projects (no .project/project.yaml):**
+- Scans for existing markdown documents
+- Uses subprocess to classify each as DISCOVERY/PLAN/HYBRID/OTHER
+- Reports migration suggestions with confidence levels
+- Provides path to adopt dev-toolkit structure
 
 **When to use:**
 - Before running `/migrate-toolkit`
 - Periodically to check for drift
 - After toolkit updates
-- When investigating project inconsistencies
+- When onboarding a legacy project to dev-toolkit
 
 **Output:** `.project/toolkit-audit.md` with:
-- Command status (MISSING/POINTER/OUTDATED/CURRENT)
-- Structural issues (extra/missing directories, misplaced files)
-- CLAUDE.md content issues
+- Command status (CURRENT/POINTER/OUTDATED/CUSTOM/MISSING)
+- Structural issues (missing/deprecated directories)
 - Schema version status
 - Summary and recommended next steps
 
-**Report categories:**
-- MISSING: Commands not in project
-- POINTER: Deprecated pointer files (unstable)
-- OUTDATED: Different from current standards
-- CURRENT: Up to date
+**Command classifications:**
+- CURRENT: Full copy matching standards (up to date)
+- POINTER: Deprecated pointer file (should convert to full copy)
+- OUTDATED: Older version of standards file
+- CUSTOM: User modified (review needed)
+- MISSING: Command not in project (needs copy from standards)
 
 **Important:** This is a read-only operation - makes no changes to files.
 
@@ -302,23 +311,25 @@ Slash commands available in dev-toolkit projects.
 - Audit report must be <1 hour old (warns if stale)
 
 **What it does:**
-- Reads audit report from `.project/toolkit-audit.md`
-- Presents migration plan with all changes
-- Processes each item interactively (user approves each change)
-- Supports diff preview before applying
-- Tracks progress (applied/skipped/remaining)
+
+**Standard Migration (dev-toolkit projects):**
+- Creates missing directories
+- Copies missing commands from standards
+- Converts deprecated pointer files to full copies
+- Updates outdated command files
+- Handles custom files with diff + user decision
+- Removes deprecated directories
+- Updates templates and schema
+
+**Legacy Migration (non-dev-toolkit projects):**
+- Phase 1: Creates full dev-toolkit structure + copies command files
+- Phase 2: Moves classified documents to proper locations
+- Phase 3: Reports what needs manual review
 
 **When to use:**
 - After `/audit-toolkit` identifies drift
 - When updating to new toolkit standards
-- To fix structural inconsistencies
-
-**Action types:**
-- Add missing commands from standards
-- Update outdated commands (warns about overwrites)
-- Remove empty/legacy directories
-- Move misplaced files to correct locations
-- Update CLAUDE.md content and command lists
+- When onboarding a legacy project to dev-toolkit
 
 **Safety features:**
 - Checks for uncommitted changes (warns if dirty)
@@ -329,7 +340,7 @@ Slash commands available in dev-toolkit projects.
 
 **Migration flow:**
 ```
-1. Parse audit report
+1. Parse audit report (determines standard vs legacy flow)
 2. Present complete migration plan
 3. For each item:
    - Show context and options
@@ -345,6 +356,7 @@ Slash commands available in dev-toolkit projects.
 - Fully interactive - no automatic changes
 - Partial migrations are fine (can skip and re-run later)
 - Idempotent (safe to run multiple times)
+- Uses standalone copy model (not pointers) for stability
 
 ---
 
@@ -372,15 +384,15 @@ Slash commands available in dev-toolkit projects.
 
 ## File Locations
 
-**Commands:** `.claude/commands/*.md` (auto-copied from `standards/commands/`)
+**Commands:** `.claude/commands/*.md` (full copies from `standards/commands/`)
 
 **Supporting files:**
-- Discovery: `.project/discovery.md`
+- Discovery: `.project/discovery.md` (active) or `.project/discoveries/` (archived)
 - Plans: `.project/plans/`
 - Sessions: `.project/sessions/`
 - Reviews: `.project/reviews/`
 - Status: `.project/status.md`
-- Session state: `.project/session.yaml`
+- Backlog: `.project/backlog.md`
 - Project config: `.project/project.yaml`
 - Review checklist: `.claude/templates/review-checklist.md`
 
@@ -388,6 +400,8 @@ Slash commands available in dev-toolkit projects.
 
 ## Notes
 
-- All slash commands are defined in `standards/commands/` and copied to new projects during `dev init`
+- All slash commands are defined in `standards/commands/`
+- Projects get full copies of command files during `dev init`
+- This ensures projects don't break when standards evolve
+- Updates are opt-in via `/migrate-toolkit`
 - Commands are project-agnostic and work across all project types
-- Each command follows standard format: Usage → Prompt → Expected Output

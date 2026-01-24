@@ -40,11 +40,13 @@ When working on dev-toolkit features:
 Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
 - `/startup` - Load context and resume work
+- `/discovery` - Freeform conversation to explore your idea
 - `/planning` - Create implementation plans
 - `/implement` - Build features following the plan
 - `/backlog` - Fetch next task block or check status
 - `/checkpoint` - Archive conversation and create summary
 - `/code-review` - Comprehensive code review
+- `/project-status` - Generate comprehensive project status report
 - `/generate-onboarding` - Create CLAUDE_START_HERE.md context document
 - `/audit-toolkit` - Analyze drift between project and dev-toolkit standards
 - `/migrate-toolkit` - Interactively update project to current toolkit standards
@@ -71,8 +73,13 @@ my-project/
 ├── .project/
 │   ├── plans/            # Implementation plans
 │   ├── sessions/         # Session handoffs
-│   ├── project.yaml      # Project metadata
-│   └── session.yaml      # Current session
+│   ├── reviews/          # Code review reports
+│   ├── discoveries/      # Archived discovery docs
+│   └── project.yaml      # Project metadata
+├── .claude/
+│   ├── commands/         # Pointer files to standards
+│   ├── hooks/            # Claude hooks
+│   └── templates/        # Review checklist, etc.
 ├── docker-compose.dev.yml
 ├── docker-compose.prod.yml
 ├── CLAUDE.md

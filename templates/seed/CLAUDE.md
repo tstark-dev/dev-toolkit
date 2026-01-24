@@ -10,6 +10,7 @@
 - `/implement` - Build features (after planning)
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/code-review` - Comprehensive code review against discovery and best practices
+- `/project-status` - Generate comprehensive project status report
 - `/generate-onboarding` - Create CLAUDE_START_HERE.md with complete project context
 - `/audit-toolkit` - Analyze drift between project and dev-toolkit standards
 - `/migrate-toolkit` - Interactively update project to current toolkit standards
@@ -20,10 +21,12 @@
 3. `/implement` - Execute the plan
 
 ## Session Files
-- `.project/discovery.md` - Discovery conversation output
+- `.project/discovery.md` - Active discovery conversation
+- `.project/discoveries/` - Archived discovery documents
 - `.project/project.yaml` - Project metadata
 - `.project/plans/` - Implementation plans
 - `.project/sessions/` - Conversation archives and summaries
+- `.project/reviews/` - Code review reports
 - `.project/status.md` - Current work in progress (created by /backlog)
 - `.project/backlog.md` - Remaining work queue (created by /planning)
 

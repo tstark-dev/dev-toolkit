@@ -66,6 +66,10 @@
    - Update `.project/backlog.md` completed blocks section:
      - All tasks already have timestamps (updated after each task completion)
      - Add block-level summary: `**Estimated:** Xh Ym (Nmin) | **Actual:** Xh Ym (Nmin) | **Velocity:** N.NNx`
+   - **Archive completed plan:**
+     - If working from a plan in `.project/plans/`, update plan status to `completed`
+     - Move plan file to `.project/plans/archive/`
+     - Use Bash `mv` command: `mv .project/plans/plan-name.md .project/plans/archive/`
    - Inform user: "Block complete. Velocity: X.XX. Run /backlog for next block"
 
 ---

@@ -1,388 +1,184 @@
 # Migrate to Current Toolkit Standards
 
-**Purpose:** Interactively update project to match current dev-toolkit standards.
+**Purpose:** Apply fixes identified by `/audit-toolkit`.
 
-**Requirements:** Must run `/audit-toolkit` first.
-
----
-
-## Before Starting
-
-### 1. Check for Audit Report
-
-Look for `.project/toolkit-audit.md`:
-- **Not found** → ERROR
-- **Found** → Check timestamp
-
-**If not found:**
-```
-ERROR: No audit report found
-
-Run /audit-toolkit first to identify what needs updating.
-Then run /migrate-toolkit to apply changes.
-```
-Stop execution.
-
-**If found:**
-Read the audit report to determine migration items.
+**Requires:** Audit report at `.project/toolkit-audit.yaml`
 
 ---
 
-### 2. Check Audit Freshness
+## Execution
 
-Compare audit timestamp to current time:
-- **< 1 hour old** → Proceed
-- **≥ 1 hour old** → Warn and ask
+### 1. Read Audit Report
 
-**If stale:**
-```
-WARNING: Audit report is X hours old
+Look for `.project/toolkit-audit.yaml`:
+- **Not found** → Error: "Run /audit-toolkit first"
+- **Found** → Parse YAML
 
-Project may have changed since audit. Re-run /audit-toolkit for accuracy?
+Check report age (from `date` field):
+- **< 1 hour** → Proceed
+- **≥ 1 hour** → Ask: "Audit is stale. Re-run /audit-toolkit first?"
 
-Options:
-1. Re-run audit first (recommended)
-2. Continue with existing audit
-3. Cancel migration
-```
-
-Wait for user choice.
+Check `type` field:
+- `standard` → Standard migration
+- `legacy` → Legacy migration
 
 ---
 
-## Migration Flow
+## Standard Migration
 
-### 1. Parse Audit Report
+### 2. Fix Directories
 
-Extract all items flagged as:
-- MISSING commands
-- OUTDATED commands
-- EXTRA directories
-- MISPLACED files
-- CLAUDE.md issues
-
-Build a migration checklist with these categories.
-
----
-
-### 2. Present Migration Plan
-
-Show user what will be processed:
-
-```
-Migration plan based on audit:
-
-COMMANDS:
-  - Add generate-onboarding.md
-  - Update planning.md (+73 lines)
-  - Update checkpoint.md (+13 lines)
-
-STRUCTURE:
-  - Remove .project/checkpoints/ (empty)
-  - Move .project/review-template.md → .claude/templates/review-checklist.md
-  - Create .claude/templates/ directory
-
-CLAUDE.md:
-  - Update project status line
-  - Add missing /startup command
-  - Add /audit-toolkit command
-  - Add /migrate-toolkit command
-
-Total: 9 changes
-
-Process these interactively? (yes/no)
-```
-
-Wait for confirmation. If "no", exit.
-
----
-
-### 3. Process Each Item Interactively
-
-For each migration item, present in this format:
-
-```
-[N/TOTAL] <Action Description>
-
-<Context/Explanation>
-
-Options:
-1. Apply
-2. Skip
-3. Show details (diff/preview)
-4. Abort migration
-
-Choice:
-```
-
-**User must choose for each item.** No defaults, no assumptions.
-
----
-
-### 4. Action Types
-
-#### A. Add Missing Command
-
-```
-[1/9] Add .claude/commands/generate-onboarding.md
-
-Command added to standards: 2026-01-17
-Creates comprehensive project context document for Claude sessions.
-
-Options:
-1. Apply - Copy from standards
-2. Skip - Leave project without this command
-3. Show details - View command spec
-4. Abort migration
-
-Choice:
-```
-
-**If Apply:**
+Read `directories.missing` list:
 ```bash
-cp ~/dev-toolkit/standards/commands/generate-onboarding.md .claude/commands/
+for dir in <missing>; do
+  mkdir -p "$dir"
+done
 ```
 
----
+Read `directories.deprecated` list:
+- If empty: `rmdir <dir>`
+- If not empty: Ask user what to do with contents
 
-#### B. Update Outdated Command
+### 3. Refresh Commands
 
-```
-[2/9] Update .claude/commands/planning.md
-
-Current: 318 lines (Jan 15, 2026 version)
-Latest:  391 lines (Jan 19, 2026 version)
-Changes: +73 lines (adds AskUserQuestion approval workflow, WSL path improvements)
-
-WARNING: If you modified this file, changes will be overwritten.
-
-Options:
-1. Apply - Overwrite with current standard
-2. Skip - Keep existing version
-3. Show diff - See exact changes
-4. Abort migration
-
-Choice:
-```
-
-**If "Show diff":**
+If `commands: REFRESH`:
 ```bash
-diff -u .claude/commands/planning.md ~/dev-toolkit/standards/commands/planning.md | less
+rm -f .claude/commands/*.md
+cp ~/dev-toolkit/standards/commands/*.md .claude/commands/
 ```
-Then re-prompt with options 1, 2, 4.
 
-**If Apply:**
+**If hook blocks:** See [Error Handling](#error-handling) - stop and wait for user.
+
+### 4. Fix Missing Files
+
+Read `files.missing` list:
+
+For each missing file:
+- `.project/project.yaml` → Copy from `~/dev-toolkit/standards/schemas/project.yaml`, substitute placeholders
+- `.project/session.yaml` → Copy from `~/dev-toolkit/standards/schemas/session.yaml`, substitute placeholders
+- `CLAUDE.md` → Copy from `~/dev-toolkit/templates/seed/CLAUDE.md`
+- `README.md` → Create minimal placeholder
+- `.gitignore` → Copy from `~/dev-toolkit/templates/seed/.gitignore`
+
+### 5. Fix Templates
+
+If `templates: UPDATE` or `templates: MISSING`:
 ```bash
-cp ~/dev-toolkit/standards/commands/planning.md .claude/commands/
+mkdir -p .claude/templates
+cp ~/dev-toolkit/docs/reference/code-review-checklist.md .claude/templates/review-checklist.md
 ```
+
+### 6. Fix Schema
+
+If `schema.status: UPDATE`:
+- Update `schema_version` in `.project/project.yaml` to match `schema.current`
+- Run any migrations in `~/dev-toolkit/templates/migrations/` if they exist
+
+### 7. Report & Cleanup
+
+```
+Migration complete.
+
+✓ Created directories: .claude/templates
+✓ Removed deprecated: .project/checkpoints
+✓ Refreshed commands (X files)
+✓ Created missing files: .project/session.yaml
+✓ Updated templates
+✓ Updated schema: 0.9 → 1.0
+```
+
+Delete `.project/toolkit-audit.yaml`
 
 ---
 
-#### C. Remove Extra Directory
+## Legacy Migration
 
-```
-[3/9] Remove .project/checkpoints/
+### 2. Create Structure
 
-Status: Empty directory (legacy, replaced by sessions/)
-Sessions/ is being used for checkpoints (correct location).
-
-Options:
-1. Apply - Remove empty directory
-2. Skip - Leave directory in place
-3. Abort migration
-
-Choice:
-```
-
-**If Apply:**
 ```bash
-rmdir .project/checkpoints/
+# Directories
+mkdir -p .project/{plans,sessions,reviews,discoveries}
+mkdir -p .claude/{commands,hooks,templates}
+
+# Commands
+cp ~/dev-toolkit/standards/commands/*.md .claude/commands/
+
+# Templates
+cp ~/dev-toolkit/docs/reference/code-review-checklist.md .claude/templates/review-checklist.md
+
+# Project files
+cp ~/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
+# Substitute placeholders: {{NAME}}, {{SERVICE_NAME}}, {{DATE}}
+
+cp ~/dev-toolkit/standards/schemas/session.yaml .project/session.yaml
+# Substitute placeholder: {{TIMESTAMP}}
+
+cp ~/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
+cp ~/dev-toolkit/templates/seed/.gitignore ./.gitignore
 ```
 
----
+### 3. Migrate Documents
 
-#### D. Move Misplaced File
+Read `documents` from report:
 
-```
-[4/9] Move .project/review-template.md → .claude/templates/review-checklist.md
+For each file in `documents.discovery`:
+- Ask: Move to `.project/discoveries/YYYY-MM-DD-<name>.md`?
 
-File exists in old location, should be in .claude/templates/ per current standards.
+For each file in `documents.plan`:
+- Ask: Move to `.project/plans/YYYY-MM-DD-<name>.md`?
 
-Options:
-1. Apply - Create templates/ dir and move file
-2. Skip - Leave file in current location
-3. Show file - View current template
-4. Abort migration
+For each file in `documents.hybrid`:
+- Ask: Where? (discoveries / plans / skip)
 
-Choice:
-```
-
-**If Apply:**
-```bash
-mkdir -p .claude/templates/
-mv .project/review-template.md .claude/templates/review-checklist.md
-```
-
----
-
-#### E. Update CLAUDE.md Content
+### 4. Report & Cleanup
 
 ```
-[5/9] Update CLAUDE.md project status line
+Legacy migration complete.
 
-Current: "**Project type not yet determined.** Run /discovery..."
-Should be: "# <project-name>" with project description
+✓ Created .project/ structure
+✓ Created .claude/commands/ (X files)
+✓ Created project.yaml, session.yaml
+✓ Migrated documents:
+  - ARCHITECTURE.md → .project/discoveries/...
 
-project.yaml shows: type: cli-tool
+Skipped:
+  - NOTES.md (hybrid)
 
-Options:
-1. Apply - Update to reflect current project type
-2. Skip - Leave status line as-is
-3. Show full CLAUDE.md - Review entire file
-4. Abort migration
-
-Choice:
+Next: Run /discovery to set project type
 ```
 
-**If Apply:**
-- Read seed template CLAUDE.md structure
-- Update project's CLAUDE.md appropriately
-- Preserve custom content, update boilerplate
-
----
-
-#### F. Add Missing Commands to CLAUDE.md
-
-```
-[6/9] Add /audit-toolkit to CLAUDE.md available commands
-
-Command exists in .claude/commands/ but not listed in CLAUDE.md.
-
-Options:
-1. Apply - Add to available commands list
-2. Skip - Leave CLAUDE.md unchanged
-4. Abort migration
-
-Choice:
-```
-
-**If Apply:**
-Use Edit tool to add command to "Available Commands" section in alphabetical order.
-
----
-
-### 5. Track Progress
-
-After each choice, update running totals:
-
-```
-Progress: 6/9 items processed
-  Applied: 4
-  Skipped: 2
-  Remaining: 3
-```
-
----
-
-### 6. Final Summary
-
-When all items processed:
-
-```
-╔══════════════════════════════════════════════════════════════╗
-║              MIGRATION COMPLETE                              ║
-╠══════════════════════════════════════════════════════════════╣
-║  Total items: 9                                              ║
-║  Applied: 7                                                  ║
-║  Skipped: 2                                                  ║
-╚══════════════════════════════════════════════════════════════╝
-
-CHANGES APPLIED:
-
-Commands:
-  ✓ Added generate-onboarding.md
-  ✓ Updated planning.md
-  ✓ Updated checkpoint.md
-
-Structure:
-  ✓ Removed .project/checkpoints/
-  ✓ Moved review template to .claude/templates/
-
-CLAUDE.md:
-  ✓ Updated project status
-  ✓ Added /audit-toolkit command
-
-SKIPPED:
-  - discovery.md update (user chose to keep current version)
-  - Remove extra directory
-
-──────────────────────────────────────────────────────────────
-
-NEXT STEPS:
-  1. Review changes: git diff
-  2. Test updated commands
-  3. Commit changes: git add -A && git commit -m "Migrate to current dev-toolkit standards"
-
-Delete audit report? (y/n)
-```
-
-If yes, remove `.project/toolkit-audit.md`.
+Delete `.project/toolkit-audit.yaml`
 
 ---
 
 ## Error Handling
 
-**Git working directory not clean:**
-```
-WARNING: Uncommitted changes detected
+**Hook blocks file operation:**
+- STOP execution
+- Tell user:
+  ```
+  I need you to run this command before I can continue:
 
-Migration will modify project files. Commit or stash changes first?
+  <the blocked command>
 
-Options:
-1. Continue anyway (not recommended)
-2. Abort - let me commit first
+  Tell me to "continue" when complete.
+  ```
+- Wait for user to say "continue"
+- Resume from where you left off
 
-Choice:
-```
+**Do NOT:**
+- Work around the hook with alternative commands
+- Skip the blocked step
+- Continue with other items
 
-**File operation fails:**
-```
-ERROR: Failed to copy planning.md
-
-Error: [actual error message]
-
-Options:
-1. Retry
-2. Skip this item
-3. Abort migration
-
-Choice:
-```
+**File operation fails (non-hook):**
+- Show error
+- Ask: Retry / Skip / Abort
 
 ---
 
-## Important Notes
+## Important
 
-- **Interactive only** - Every change requires user approval
-- **Git is safety net** - User can review with `git diff`, rollback if needed
-- **Partial migrations OK** - Can skip items and run again later
-- **Idempotent** - Safe to run multiple times
-- **No automatic merging** - Overwrites only, user handles conflicts manually
-
----
-
-## Edge Cases
-
-**User has custom modifications:**
-- Show diff, warn about overwrite
-- Let user decide
-- They can manually merge later if needed
-
-**Multiple items affect same file:**
-- Process sequentially
-- Each shows current state at that point
-
-**Abort mid-migration:**
-- Stop immediately
-- Report what was applied so far
-- User can review and complete manually
+- **Reads YAML report** - No reasoning, just follows the data
+- **Commands always fully refreshed** - rm + cp, no partial updates
+- **Deletes audit report when done** - Forces fresh audit next time
