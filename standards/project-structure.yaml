@@ -9,6 +9,7 @@ directories:
     - .project/sessions
     - .project/reviews
     - .project/discoveries
+    - .project/ideas
     - .claude/commands
     - .claude/hooks
     - .claude/templates

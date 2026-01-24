@@ -50,6 +50,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/generate-onboarding` - Create CLAUDE_START_HERE.md context document
 - `/audit-toolkit` - Analyze drift between project and dev-toolkit standards
 - `/migrate-toolkit` - Interactively update project to current toolkit standards
+- `/ideas` - Capture, list, and promote ideas
 
 ---
 
@@ -75,6 +76,7 @@ my-project/
 │   ├── sessions/         # Session handoffs
 │   ├── reviews/          # Code review reports
 │   ├── discoveries/      # Archived discovery docs
+│   ├── ideas/            # Captured ideas
 │   └── project.yaml      # Project metadata
 ├── .claude/
 │   ├── commands/         # Pointer files to standards
