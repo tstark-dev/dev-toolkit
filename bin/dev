@@ -205,6 +205,8 @@ Seed project - type determined during /planning"
         if [[ -n "$github_org" ]] && command -v gh &>/dev/null; then
             log_info "Creating GitHub repo: $github_org/$project_name"
             if gh repo create "$github_org/$project_name" --private --source=. --remote=origin 2>/dev/null; then
+                gh repo edit "$github_org/$project_name" --default-branch main 2>/dev/null && \
+                    log_success "Set default branch to main"
                 gh api "repos/$github_org/$project_name/actions/permissions/workflow" \
                     --method PUT -F default_workflow_permissions=write -F can_approve_pull_request_reviews=false &>/dev/null && \
                     log_success "Set workflow permissions"
