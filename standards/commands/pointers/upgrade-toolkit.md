@@ -72,13 +72,40 @@ done
 
 For missing files, copy from templates and substitute placeholders.
 
-### 4. Check & Fix Templates
+### 4. Check & Fix Gitignore
+
+Ensure `.gitignore` has required entries for ephemeral project files:
+
+```bash
+required_entries=(
+  ".project/sessions/"
+  ".project/status.md"
+)
+
+for entry in "${required_entries[@]}"; do
+  if ! grep -qxF "$entry" .gitignore 2>/dev/null; then
+    echo "$entry" >> .gitignore
+    echo "✓ Added $entry to .gitignore"
+  fi
+done
+```
+
+If `.project/status.md` is currently tracked, remove it:
+
+```bash
+if git ls-files --error-unmatch .project/status.md &>/dev/null; then
+  git rm --cached .project/status.md
+  echo "✓ Removed .project/status.md from git tracking"
+fi
+```
+
+### 5. Check & Fix Templates
 
 Check `.claude/templates/review-checklist.md`:
 - Missing → Copy from `~/dev-toolkit/docs/reference/code-review-checklist.md`
 - Outdated → Update to current version
 
-### 5. Check & Fix Schema
+### 6. Check & Fix Schema
 
 ```bash
 current=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
@@ -90,7 +117,7 @@ if [[ "$project" != "$current" ]]; then
 fi
 ```
 
-### 6. Refresh Commands
+### 7. Refresh Commands
 
 **Always performed.** Commands are refreshed on every upgrade.
 
@@ -112,7 +139,7 @@ EOF
 done
 ```
 
-### 7. Report
+### 8. Report
 
 ```
 Upgrade Complete
@@ -126,6 +153,8 @@ Upgrade Complete
   ├─────────────┼────────┤
   │ Files       │ OK     │
   ├─────────────┼────────┤
+  │ Gitignore   │ OK     │
+  ├─────────────┼────────┤
   │ Templates   │ OK     │
   ├─────────────┼────────┤
   │ Schema      │ OK     │
@@ -135,6 +164,7 @@ Upgrade Complete
 
 Changes:
   ✓ Created .project/ideas
+  ✓ Added .project/status.md to .gitignore
   ✓ Updated review-checklist.md
   ✓ Refreshed 12 commands
 ```
