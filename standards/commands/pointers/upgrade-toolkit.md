@@ -122,13 +122,19 @@ fi
 **Always performed.** Commands are refreshed on every upgrade.
 
 ```bash
-# Delete existing commands
-rm -f .claude/commands/*.md
+# Delete existing commands (except pointers)
+for cmd in .claude/commands/*.md; do
+  if [[ ! -f "$cmd" ]]; then continue; fi
+  # Skip pointer files (they contain "See: ~/dev-toolkit/standards/commands/pointers/")
+  if ! grep -q "See: ~/dev-toolkit/standards/commands/pointers/" "$cmd" 2>/dev/null; then
+    rm -f "$cmd"
+  fi
+done
 
 # Copy standalone commands (full copies)
 cp ~/dev-toolkit/standards/commands/standalone/*.md .claude/commands/
 
-# Create pointers for pointer commands
+# Create/update pointers for pointer commands
 for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
   cmd_name=$(basename "$cmd")
   cat > .claude/commands/$cmd_name << EOF
