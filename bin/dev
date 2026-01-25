@@ -592,6 +592,7 @@ deploy_to_machine_12() {
     local project_dir=$(pwd)
     sed -e "s|build: \.|image: $image_name|g" \
         -e "s|- \.env\.${env}|- $project_dir/.env.${env}|g" \
+        -e "s|- \.config/|- $project_dir/.config/|g" \
         -e "s|- \./|- $project_dir/|g" \
         "docker-compose.${env}.yml" > "$temp_compose"
 
