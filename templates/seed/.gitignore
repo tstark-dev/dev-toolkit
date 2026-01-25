@@ -39,5 +39,6 @@ Thumbs.db
 *.tmp
 .cache/
 
-# Session archives (local only)
-.project/sessions/*.md
+# Project working files (ephemeral)
+.project/sessions/
+.project/status.md
