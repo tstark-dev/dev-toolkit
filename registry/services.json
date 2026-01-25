@@ -351,5 +351,33 @@
         "compose_file": "/home/tyler/dev-toolkit/tmp/devtest/docker-compose.prod.yml"
       }
     }
+  },
+  "pao": {
+    "name": "pao",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-25T04:49:01.553944Z",
+        "compose_file": "/home/tyler/projects/software/personal/pao/docker-compose.dev.yml"
+      }
+    },
+    "project_name": "pao"
+  },
+  "financial_sync": {
+    "name": "financial_sync",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-01-25T22:45:19.043010Z",
+        "compose_file": "/home/tyler/projects/software/personal/financial-sync/docker-compose.dev.yml"
+      }
+    },
+    "project_name": "financial-sync"
   }
 }

@@ -592,6 +592,7 @@ deploy_to_machine_12() {
     local project_dir=$(pwd)
     sed -e "s|build: \.|image: $image_name|g" \
         -e "s|- \.env\.${env}|- $project_dir/.env.${env}|g" \
+        -e "s|- \.env|- $project_dir/.env|g" \
         -e "s|- \.config/|- $project_dir/.config/|g" \
         -e "s|- \./|- $project_dir/|g" \
         "docker-compose.${env}.yml" > "$temp_compose"
@@ -605,19 +606,31 @@ deploy_to_machine_12() {
 
     # Start container locally
     log_info "Starting container..."
-    PORT=$port docker-compose -f "$temp_compose" up -d || {
-        log_error "Failed to start container"
-        rm -f "$temp_compose"
-        exit 1
-    }
+    if [[ "$port" != "null" ]]; then
+        PORT=$port docker-compose -p "${service_name}" -f "$temp_compose" up -d || {
+            log_error "Failed to start container"
+            rm -f "$temp_compose"
+            exit 1
+        }
+    else
+        docker-compose -p "${service_name}" -f "$temp_compose" up -d || {
+            log_error "Failed to start container"
+            rm -f "$temp_compose"
+            exit 1
+        }
+    fi
 
     rm -f "$temp_compose"
 
-    # Wait for container to become healthy
+    # Wait for container to become healthy (if healthcheck is defined)
     local container_name="${service_name}-${env}"
-    if ! wait_for_healthy "$container_name" "machine_12"; then
-        log_error "Container failed healthcheck - triggering rollback"
-        exit 1
+    if docker inspect --format='{{.State.Health}}' "$container_name" 2>/dev/null | grep -q "Status"; then
+        if ! wait_for_healthy "$container_name" "machine_12"; then
+            log_error "Container failed healthcheck - triggering rollback"
+            exit 1
+        fi
+    else
+        log_info "No healthcheck defined - skipping health wait"
     fi
 
     log_success "Deployed $service_name to $env on machine_12:$port"
@@ -677,13 +690,18 @@ cmd_deploy() {
         internal_port="9000"
     fi
 
-    # Allocate port if not assigned (skip for machine_11)
+    # Allocate port if not assigned (skip for machine_11 or CLI tools)
     if [[ "$machine" == "machine_11" ]]; then
         # No port needed - Traefik uses container name
         port="null"
         yq_go e -i ".deployment.$env.port = null" .project/project.yaml
+    elif [[ "$protocol" == "null" ]]; then
+        # CLI tool - no port needed
+        port="null"
+        yq_go e -i ".deployment.$env.port = null" .project/project.yaml
+        log_info "CLI tool detected (protocol: null) - skipping port allocation"
     else
-        # Allocate port for machine_12
+        # Allocate port for machine_12 web services
         if [[ "$port" == "null" ]]; then
             log_info "Allocating port on $machine for $env environment..."
             port=$("$TOOLKIT_DIR/bin/port-allocator" --machine "$machine" --service "${service_name}-${env}" --env "$env")
@@ -697,7 +715,7 @@ cmd_deploy() {
     # Update service registry
     local compose_file="$(pwd)/docker-compose.${env}.yml"
     local registry_port="$port"
-    # For machine_11, use internal port 9000 as registry placeholder
+    # For machine_11 or CLI tools, use internal port 9000 as registry placeholder
     [[ "$port" == "null" ]] && registry_port="9000"
 
     "$TOOLKIT_DIR/bin/service-registry" add "${service_name}" \
@@ -707,8 +725,8 @@ cmd_deploy() {
         --compose "$compose_file" \
         --project-name "$project_name"
 
-    # Configure Traefik routing
-    if [[ "$hostname" != "null" ]]; then
+    # Configure Traefik routing (skip for CLI tools without hostname)
+    if [[ "$hostname" != "null" ]] && [[ "$protocol" != "null" ]]; then
         if [[ "$machine" == "machine_11" ]]; then
             # Use container name for machine_11
             "$TOOLKIT_DIR/bin/traefik-config" upsert \
@@ -830,8 +848,8 @@ cmd_undeploy() {
                 log_warn "Failed to stop container on $host (may not be running)"
             fi
         else
-            # Local undeploy
-            docker-compose -f "docker-compose.${env}.yml" down 2>/dev/null || true
+            # Local undeploy - use explicit project name to match deployment
+            docker-compose -p "${service_name}" -f "docker-compose.${env}.yml" down 2>/dev/null || true
             log_success "Stopped container"
         fi
     fi
