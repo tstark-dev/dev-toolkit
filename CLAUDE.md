@@ -48,8 +48,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/code-review` - Comprehensive code review
 - `/project-status` - Generate comprehensive project status report
 - `/generate-onboarding` - Create CLAUDE_START_HERE.md context document
-- `/audit-toolkit` - Analyze drift between project and dev-toolkit standards
-- `/migrate-toolkit` - Interactively update project to current toolkit standards
+- `/upgrade-toolkit` - Update project to current dev-toolkit standards
 - `/ideas` - Capture, list, and promote ideas
 
 ---

@@ -249,114 +249,96 @@ Slash commands available in dev-toolkit projects.
 
 ## Maintenance Commands
 
-### `/audit-toolkit`
+### `/upgrade-toolkit`
 
-**Purpose:** Analyze drift between current project and dev-toolkit standards
+**Purpose:** Update project to current dev-toolkit standards in one step
 
 **Usage:**
 ```bash
-/audit-toolkit
+/upgrade-toolkit
 ```
 
 **What it does:**
 
-**For dev-toolkit managed projects:**
-- Reads `standards/project-structure.yaml` for authoritative expectations
-- Checks directory structure against schema
-- Classifies command files as CURRENT/POINTER/OUTDATED/CUSTOM/MISSING
-- Reports diffs for custom-modified files
-- Verifies schema version
-- Saves report to `.project/toolkit-audit.md`
+1. **Scan** - Check project structure (dirs, files, templates, schema)
+2. **Fix** - Create missing dirs, copy missing files, update templates/schema
+3. **Refresh** - Delete all commands, copy fresh from standards
 
-**For legacy/manual projects (no .project/project.yaml):**
-- Scans for existing markdown documents
-- Uses subprocess to classify each as DISCOVERY/PLAN/HYBRID/OTHER
-- Reports migration suggestions with confidence levels
-- Provides path to adopt dev-toolkit structure
+**For dev-toolkit projects:**
+- Creates missing directories
+- Copies missing files from templates
+- Updates outdated templates
+- Runs schema migrations if needed
+- Refreshes all command files
+
+**For legacy projects (no .project/project.yaml):**
+- Creates full dev-toolkit structure
+- Copies all templates and commands
+- Scans for existing markdown docs and suggests migration locations
+- Interactive document classification (DISCOVERY/PLAN/HYBRID/OTHER)
 
 **When to use:**
-- Before running `/migrate-toolkit`
-- Periodically to check for drift
+- Periodically to stay current with toolkit
 - After toolkit updates
 - When onboarding a legacy project to dev-toolkit
 
-**Output:** `.project/toolkit-audit.md` with:
-- Command status (CURRENT/POINTER/OUTDATED/CUSTOM/MISSING)
-- Structural issues (missing/deprecated directories)
-- Schema version status
-- Summary and recommended next steps
+**Output:**
+```
+Upgrade Complete
 
-**Command classifications:**
-- CURRENT: Full copy matching standards (up to date)
-- POINTER: Deprecated pointer file (should convert to full copy)
-- OUTDATED: Older version of standards file
-- CUSTOM: User modified (review needed)
-- MISSING: Command not in project (needs copy from standards)
+  Project: <name>
+  Schema: 1.0 (current)
+  ┌─────────────┬────────┐
+  │    Area     │ Status │
+  ├─────────────┼────────┤
+  │ Directories │ OK     │
+  ├─────────────┼────────┤
+  │ Files       │ OK     │
+  ├─────────────┼────────┤
+  │ Templates   │ OK     │
+  ├─────────────┼────────┤
+  │ Schema      │ OK     │
+  ├─────────────┼────────┤
+  │ Commands    │ 12     │
+  └─────────────┴────────┘
+```
 
-**Important:** This is a read-only operation - makes no changes to files.
+**Important:**
+- Single command - no separate audit step needed
+- Idempotent - safe to run multiple times
+- Commands always refreshed on every upgrade
+- Git is your safety net - use `git diff` to review changes
+- `upgrade-toolkit` itself is a pointer (always runs latest version)
 
 ---
 
-### `/migrate-toolkit`
+### `/ideas`
 
-**Purpose:** Interactively update project to match current dev-toolkit standards
+**Purpose:** Capture, list, and promote ideas across projects
 
 **Usage:**
 ```bash
-/migrate-toolkit
+/ideas                    # Show help
+/ideas capture            # Capture new idea (asks for project)
+/ideas capture --project <name>  # Capture idea for specific project
+/ideas list               # List ideas in current project
+/ideas promote            # Promote idea to discovery (picker)
+/ideas promote <slug>     # Promote specific idea
 ```
-
-**Requirements:**
-- Must run `/audit-toolkit` first
-- Audit report must be <1 hour old (warns if stale)
 
 **What it does:**
+- **capture:** Conversational idea capture with adaptive questioning (brief ideas get clarifying questions, detailed dumps skip to confirmation)
+- **list:** Shows all ideas in current project with title and one-liner description
+- **promote:** Graduates idea to `/discovery` session, then deletes the idea file
 
-**Standard Migration (dev-toolkit projects):**
-- Creates missing directories
-- Copies missing commands from standards
-- Converts deprecated pointer files to full copies
-- Updates outdated command files
-- Handles custom files with diff + user decision
-- Removes deprecated directories
-- Updates templates and schema
-
-**Legacy Migration (non-dev-toolkit projects):**
-- Phase 1: Creates full dev-toolkit structure + copies command files
-- Phase 2: Moves classified documents to proper locations
-- Phase 3: Reports what needs manual review
+**Cross-project capture:** Can capture ideas for any project from any project. Searches common locations (`~/projects/`, `~/dev-toolkit/`) and confirms path.
 
 **When to use:**
-- After `/audit-toolkit` identifies drift
-- When updating to new toolkit standards
-- When onboarding a legacy project to dev-toolkit
+- Quick idea capture without planning pressure
+- Ideas too informal for GitHub issues
+- Building a backlog of future work
 
-**Safety features:**
-- Checks for uncommitted changes (warns if dirty)
-- User approves every single change
-- Can skip individual items
-- Can abort mid-migration
-- Git is the safety net (use `git diff` to review)
-
-**Migration flow:**
-```
-1. Parse audit report (determines standard vs legacy flow)
-2. Present complete migration plan
-3. For each item:
-   - Show context and options
-   - User chooses: Apply/Skip/Show details/Abort
-   - Execute if approved
-4. Final summary (applied/skipped counts)
-5. Option to delete audit report
-```
-
-**Output:** Updated project files + migration summary
-
-**Important:**
-- Fully interactive - no automatic changes
-- Partial migrations are fine (can skip and re-run later)
-- Idempotent (safe to run multiple times)
-- Uses standalone copy model (not pointers) for stability
+**Output:** `.project/ideas/YYYY-MM-DD-<slug>.md` with Context, Description, and optional Open Questions
 
 ---
 
@@ -384,13 +366,16 @@ Slash commands available in dev-toolkit projects.
 
 ## File Locations
 
-**Commands:** `.claude/commands/*.md` (full copies from `standards/commands/`)
+**Commands:** `.claude/commands/*.md`
+- Most commands: full copies from `standards/commands/standalone/`
+- `upgrade-toolkit.md`: pointer to `~/dev-toolkit/standards/commands/pointers/` (self-updating)
 
 **Supporting files:**
 - Discovery: `.project/discovery.md` (active) or `.project/discoveries/` (archived)
 - Plans: `.project/plans/`
 - Sessions: `.project/sessions/`
 - Reviews: `.project/reviews/`
+- Ideas: `.project/ideas/`
 - Status: `.project/status.md`
 - Backlog: `.project/backlog.md`
 - Project config: `.project/project.yaml`
@@ -400,8 +385,8 @@ Slash commands available in dev-toolkit projects.
 
 ## Notes
 
-- All slash commands are defined in `standards/commands/`
-- Projects get full copies of command files during `dev init`
-- This ensures projects don't break when standards evolve
-- Updates are opt-in via `/migrate-toolkit`
+- Slash commands are defined in `standards/commands/standalone/` and `standards/commands/pointers/`
+- Standalone commands are full copies during `dev init` (stable, won't break when standards evolve)
+- Pointer commands (like `upgrade-toolkit`) always use latest from `~/dev-toolkit/`
+- Updates to standalone commands are opt-in via `/upgrade-toolkit`
 - Commands are project-agnostic and work across all project types

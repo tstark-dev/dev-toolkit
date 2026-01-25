@@ -146,10 +146,26 @@ cmd_init() {
     mkdir -p "$project_path"
     cp -r "$TEMPLATES_DIR/seed/." "$project_path/"
 
-    # Copy all commands from standards directory
+    # Copy commands from standards directory
     if [[ -d "$TOOLKIT_DIR/standards/commands" ]]; then
         mkdir -p "$project_path/.claude/commands"
-        cp "$TOOLKIT_DIR/standards/commands"/*.md "$project_path/.claude/commands/"
+
+        # Copy standalone commands (full copies)
+        for cmd in "$TOOLKIT_DIR/standards/commands/standalone"/*.md; do
+            cp "$cmd" "$project_path/.claude/commands/"
+        done
+
+        # Create pointers for pointer commands (self-updating)
+        for cmd in "$TOOLKIT_DIR/standards/commands/pointers"/*.md; do
+            cmd_name=$(basename "$cmd")
+            cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\(.\)/\U\1/g')
+            cat > "$project_path/.claude/commands/$cmd_name" << EOF
+# $cmd_title
+
+See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
+EOF
+        done
+
         log_success "Copied commands from standards"
     fi
 

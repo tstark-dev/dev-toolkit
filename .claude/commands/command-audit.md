@@ -12,7 +12,7 @@ Audit command specs for drift, gaps, repetition, and contradictions.
 
 ## Auditable Commands
 
-Commands with doc-type specs in `/home/tyler/dev-toolkit/standards/`:
+Commands with doc-type specs in `/home/tyler/dev-toolkit/standards/commands/`:
 
 - **generate-docs** - Dispatcher + doc-types (wiki, overview, codebase)
 - **discovery** - Project discovery process
@@ -22,8 +22,7 @@ Commands with doc-type specs in `/home/tyler/dev-toolkit/standards/`:
 - **checkpoint** - Session checkpointing
 - **startup** - Session startup
 - **code-review** - Code review process
-- **audit-toolkit** - Toolkit alignment audit
-- **migrate-toolkit** - Toolkit migration
+- **upgrade-toolkit** - Toolkit upgrade
 
 ## Process
 
@@ -131,10 +130,10 @@ Agent 2: Audit workflow commands
 Task: Audit workflow commands (discovery, planning, implement, backlog) for consistency.
 
 Read these files:
-- /home/tyler/dev-toolkit/standards/commands/discovery.md
-- /home/tyler/dev-toolkit/standards/commands/planning.md
-- /home/tyler/dev-toolkit/standards/commands/implement.md
-- /home/tyler/dev-toolkit/standards/commands/backlog.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/discovery.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/planning.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/implement.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/backlog.md
 
 Check for: drift, gaps, repetition, contradictions, stale references.
 Also check: Do they reference each other correctly? Is workflow sequence clear?
@@ -146,9 +145,9 @@ Agent 3: Audit session commands
 Task: Audit session commands (startup, checkpoint, code-review) for consistency.
 
 Read these files:
-- /home/tyler/dev-toolkit/standards/commands/startup.md
-- /home/tyler/dev-toolkit/standards/commands/checkpoint.md
-- /home/tyler/dev-toolkit/standards/commands/code-review.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/startup.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/checkpoint.md
+- /home/tyler/dev-toolkit/standards/commands/standalone/code-review.md
 
 Check for: drift, gaps, repetition, contradictions, stale references.
 Write findings to: /tmp/audit-session.md
@@ -159,8 +158,7 @@ Agent 4: Audit toolkit commands
 Task: Audit toolkit maintenance commands for consistency.
 
 Read these files:
-- /home/tyler/dev-toolkit/standards/commands/audit-toolkit.md
-- /home/tyler/dev-toolkit/standards/commands/migrate-toolkit.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/upgrade-toolkit.md
 
 Check for: drift, gaps, repetition, contradictions, stale references.
 Write findings to: /tmp/audit-toolkit.md

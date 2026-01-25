@@ -60,7 +60,7 @@ State Management:
 
 ### Standards (standards/)
 - **commands/*.md** - Slash command specifications (discovery, planning, implement, etc.)
-- **project-structure.yaml** - Authoritative schema for project structure (used by audit-toolkit)
+- **project-structure.yaml** - Authoritative schema for project structure (used by upgrade-toolkit)
 
 ### Templates (templates/)
 - **seed/** - Minimal starter template with .project/, .claude/, docker-compose files
@@ -172,5 +172,4 @@ State Management:
 **Architecture:**
 - Commands are standalone copies (projects get full files, updates opt-in)
 - Structure defined in `standards/project-structure.yaml`
-- Automated drift detection via `/audit-toolkit`
-- Interactive migration via `/migrate-toolkit`
+- Automated upgrade via `/upgrade-toolkit`

@@ -1,6 +1,6 @@
 # Project Structure Schema
 # Authoritative definition of dev-toolkit managed project structure
-# Used by: audit-toolkit, migrate-toolkit, dev init
+# Used by: upgrade-toolkit, dev init
 
 # Directory structure - all paths relative to project root
 directories:
@@ -27,12 +27,19 @@ files:
     - .gitignore
 
 # Command files
-# Source: ~/dev-toolkit/standards/commands/*.md
 # Destination: .claude/commands/*.md
-# Rule: Must be exact copies. Any mismatch = refresh all.
+# Note: Commands are always refreshed during upgrade
 commands:
-  source: standards/commands
-  destination: .claude/commands
+  # Full copies - stable, project-local
+  standalone:
+    source: standards/commands/standalone
+    destination: .claude/commands
+
+  # Pointers - always use latest from dev-toolkit
+  pointers:
+    source: standards/commands/pointers
+    destination: .claude/commands
+    # These become 3-line pointer files pointing to source
 
 # Template files
 templates:

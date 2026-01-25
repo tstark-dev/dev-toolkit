@@ -6,34 +6,18 @@
 
 ## Automated Migration (Recommended)
 
-Dev-toolkit now provides automated tools for migration:
-
-### Step 1: Run Audit
+Dev-toolkit provides a single command for migration:
 
 ```bash
-/audit-toolkit
+/upgrade-toolkit
 ```
 
-This analyzes your project and generates a report at `.project/toolkit-audit.md` showing:
-- Missing or outdated command files
-- Directory structure issues
-- Schema version status
-- For legacy projects: classification of existing documents
+This command:
+1. **Scans** - Checks project structure (dirs, files, templates, schema)
+2. **Fixes** - Creates missing dirs, copies missing files, updates templates/schema
+3. **Refreshes** - Deletes all commands and copies fresh from standards
 
-### Step 2: Run Migration
-
-```bash
-/migrate-toolkit
-```
-
-This interactively applies fixes based on the audit:
-- Creates missing directories
-- Copies missing command files from standards
-- Updates outdated command files
-- Converts legacy documents to proper locations
-- Updates schema version
-
-Every change requires your approval - nothing is automatic.
+Every run gets the latest commands. Git is your safety net - use `git diff` to review changes.
 
 ---
 
@@ -43,10 +27,9 @@ Every change requires your approval - nothing is automatic.
 
 Projects get **standalone copies** of command files in `.claude/commands/`. This ensures:
 - Projects don't break when standards evolve
-- Updates are opt-in via `/migrate-toolkit`
-- Custom modifications are detected and preserved
+- Updates are opt-in via `/upgrade-toolkit`
 
-If your project has old pointer files (3-line files with `See: path`), `/migrate-toolkit` will convert them to full copies.
+Exception: `upgrade-toolkit.md` itself is a pointer (always runs latest version).
 
 ### Directory Structure
 
@@ -57,6 +40,7 @@ Current expected structure (from `standards/project-structure.yaml`):
 ├── sessions/
 ├── reviews/
 ├── discoveries/
+├── ideas/
 ├── project.yaml
 └── (working files: status.md, backlog.md, discovery.md)
 
@@ -71,33 +55,38 @@ Deprecated:
 
 ### Legacy Projects
 
-For projects created before dev-toolkit, `/audit-toolkit` will:
-1. Scan for existing markdown documents
-2. Classify them as DISCOVERY/PLAN/HYBRID/OTHER
-3. Suggest migration paths
-
-Then `/migrate-toolkit` can:
+For projects created before dev-toolkit, `/upgrade-toolkit` will:
 1. Create the full dev-toolkit structure
-2. Move documents to appropriate locations
-3. Copy command files from standards
+2. Copy command files from standards
+3. Scan for existing markdown documents
+4. Classify them as DISCOVERY/PLAN/HYBRID/OTHER
+5. Suggest migration locations (interactive)
 
 ---
 
 ## Manual Migration
 
-If you prefer manual control or need to understand the changes:
+If you prefer manual control:
 
 ### 1. Create Missing Directories
 
 ```bash
-mkdir -p .project/{plans,sessions,reviews,discoveries}
+mkdir -p .project/{plans,sessions,reviews,discoveries,ideas}
 mkdir -p .claude/{commands,hooks,templates}
 ```
 
 ### 2. Copy Command Files
 
 ```bash
-cp ~/dev-toolkit/standards/commands/*.md .claude/commands/
+# Copy standalone commands
+cp ~/dev-toolkit/standards/commands/standalone/*.md .claude/commands/
+
+# Create pointer for upgrade-toolkit
+cat > .claude/commands/upgrade-toolkit.md << 'EOF'
+# Upgrade Toolkit
+
+See: ~/dev-toolkit/standards/commands/pointers/upgrade-toolkit.md
+EOF
 ```
 
 ### 3. Update project.yaml
@@ -125,7 +114,6 @@ tree .project/ .claude/
 
 # Test commands work
 /startup
-/audit-toolkit  # Should show no drift
 ```
 
 ---
@@ -134,10 +122,9 @@ tree .project/ .claude/
 
 If migration is complex:
 1. Create a git commit before starting (rollback point)
-2. Run `/audit-toolkit` to see full analysis
-3. Run `/migrate-toolkit` for guided migration
-4. Use `git diff` to review all changes before committing
+2. Run `/upgrade-toolkit`
+3. Use `git diff` to review all changes before committing
 
 ---
 
-**Last updated:** 2026-01-24 (standalone copy model, automated migration)
+**Last updated:** 2026-01-24 (single /upgrade-toolkit command)
