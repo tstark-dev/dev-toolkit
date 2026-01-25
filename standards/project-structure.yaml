@@ -41,7 +41,8 @@ commands:
     destination: .claude/commands
     # These become 3-line pointer files pointing to source
 
-# Template files
+# Template files (pointers in seed template, point to dev-toolkit sources)
 templates:
   - source: docs/reference/code-review-checklist.md
     destination: .claude/templates/review-checklist.md
+    type: pointer  # Seed template contains pointer, not full copy

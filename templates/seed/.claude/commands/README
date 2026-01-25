@@ -1,0 +1,14 @@
+# Audit Notes
+
+1. Only upgrade-toolkit.md is in seed template
+   - Standalone commands copied by bin/dev init from standards/commands/standalone/
+   - Pointer commands live here in seed template
+   - NOT a gap - intentional split
+
+2. No .gitkeep needed - upgrade-toolkit.md ensures directory is tracked
+
+3. Adding new pointer commands
+   - Add new pointer files directly to this directory (templates/seed/.claude/commands/)
+   - Do NOT add code loop to bin/dev init
+   - /upgrade-toolkit generates pointers because it can't assume seed template exists
+   - dev init CAN assume seed template exists - that's the difference

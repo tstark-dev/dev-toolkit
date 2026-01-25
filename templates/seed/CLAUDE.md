@@ -11,7 +11,8 @@
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/code-review` - Comprehensive code review against discovery and best practices
 - `/project-status` - Generate comprehensive project status report
-- `/generate-onboarding` - Create CLAUDE_START_HERE.md with complete project context
+- `/generate-docs` - Generate documentation (wiki, overview, codebase)
+- `/ideas` - Capture, list, and promote ideas
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 
 ## Workflow
@@ -28,6 +29,3 @@
 - `.project/reviews/` - Code review reports
 - `.project/status.md` - Current work in progress (created by /backlog)
 - `.project/backlog.md` - Remaining work queue (created by /planning)
-
-## Standards Location
-Standards and command definitions: `{{TOOLKIT_PATH}}/standards/`

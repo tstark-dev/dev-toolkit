@@ -3,10 +3,9 @@
 # dev - Project lifecycle management
 #
 # Usage:
-#   dev init <name> [--no-remote]    Create new project
+#   dev init <name>                  Create new project
 #   dev deploy <env>                 Deploy project (dev|prod)
 #   dev archive [path]               Archive project
-#   dev cleanup <name>               Remove all artifacts
 #
 
 set -e
@@ -63,7 +62,7 @@ usage() {
 Usage: dev <command> [options]
 
 Commands:
-    init <name> [--no-remote]    Create new seed project
+    init <name>                  Create new seed project
     deploy <env>                 Deploy project (dev|prod)
     undeploy <env>               Stop deployment and cleanup infrastructure
     purge <service-name>         Remove service from ALL environments
@@ -73,7 +72,6 @@ Commands:
 
 Examples:
     dev init my-api
-    dev init test-project --no-remote
     dev deploy dev
     dev undeploy dev
     dev purge old-service
@@ -111,15 +109,21 @@ substitute_placeholders() {
 # ============================================================
 # init - Create new seed project
 # ============================================================
+# RELATED FILES (audit these when modifying):
+#   - templates/seed/                         # Template copied by init
+#   - standards/schemas/project.yaml          # Copied to .project/project.yaml
+#   - standards/schemas/session.yaml          # Copied to .project/session.yaml
+#   - standards/commands/standalone/          # Copied to .claude/commands/
+#   - standards/project-structure.yaml        # Defines valid project structure
+#   - standards/commands/pointers/upgrade-toolkit.md  # Must produce same end state
+# ============================================================
 cmd_init() {
     check_dependencies
 
     local project_name=""
-    local no_remote=false
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --no-remote) no_remote=true; shift ;;
             -*) log_error "Unknown option: $1"; exit 1 ;;
             *) project_name="$1"; shift ;;
         esac
@@ -133,58 +137,27 @@ cmd_init() {
     local package_name=$(to_snake_case "$project_name")
     local github_org=""
 
-    # Auto-detect GitHub org
-    if [[ "$no_remote" == false ]]; then
-        case "$(pwd)" in
-            */projects/software/personal*) github_org="tstark-personal" ;;
-        esac
-    fi
+    # Auto-detect GitHub org (required)
+    case "$(pwd)" in
+        */projects/software/personal*) github_org="tstark-personal" ;;
+        *) log_error "Cannot detect GitHub org from path. Run from ~/projects/software/personal/"; exit 1 ;;
+    esac
 
     log_info "Creating seed project: $project_name"
 
     # Copy seed template
     mkdir -p "$project_path"
-    cp -r "$TEMPLATES_DIR/seed/." "$project_path/"
+    cp -r "$TEMPLATES_DIR/seed/." "$project_path/" || { log_error "Seed template missing: $TEMPLATES_DIR/seed/"; exit 1; }
 
-    # Copy commands from standards directory
-    if [[ -d "$TOOLKIT_DIR/standards/commands" ]]; then
-        mkdir -p "$project_path/.claude/commands"
-
-        # Copy standalone commands (full copies)
-        for cmd in "$TOOLKIT_DIR/standards/commands/standalone"/*.md; do
-            cp "$cmd" "$project_path/.claude/commands/"
-        done
-
-        # Create pointers for pointer commands (self-updating)
-        for cmd in "$TOOLKIT_DIR/standards/commands/pointers"/*.md; do
-            cmd_name=$(basename "$cmd")
-            cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\(.\)/\U\1/g')
-            cat > "$project_path/.claude/commands/$cmd_name" << EOF
-# $cmd_title
-
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
-EOF
-        done
-
-        log_success "Copied commands from standards"
-    fi
-
-    # Copy code review checklist template
-    if [[ -f "$TOOLKIT_DIR/docs/reference/code-review-checklist.md" ]]; then
-        mkdir -p "$project_path/.claude/templates"
-        cp "$TOOLKIT_DIR/docs/reference/code-review-checklist.md" "$project_path/.claude/templates/review-checklist.md"
-        log_success "Copied code review checklist"
-    fi
+    # Copy standalone commands
+    cp "$TOOLKIT_DIR/standards/commands/standalone"/*.md "$project_path/.claude/commands/"
+    log_success "Copied commands from standards"
 
     # Make hooks executable
-    [[ -d "$project_path/.githooks" ]] && chmod +x "$project_path/.githooks/"* 2>/dev/null || true
     [[ -d "$project_path/.claude/hooks" ]] && chmod +x "$project_path/.claude/hooks/"* 2>/dev/null || true
 
     # Substitute placeholders
-    substitute_placeholders "$project_path" "$project_name" "$package_name" "${github_org:-your-org}"
-
-    # Update CLAUDE.md standards path
-    sed -i "s|{{TOOLKIT_PATH}}|$TOOLKIT_DIR|g" "$project_path/CLAUDE.md"
+    substitute_placeholders "$project_path" "$project_name" "$package_name" "$github_org"
 
     # Create project.yaml from schema template
     cp "$TOOLKIT_DIR/standards/schemas/project.yaml" "$project_path/.project/project.yaml"
@@ -206,56 +179,33 @@ EOF
         log_warn "Python 3.13 not found, skipping venv"
     fi
 
-    # Initialize git
-    if command -v git &>/dev/null; then
-        git init -q -b main
-        git config core.hooksPath .githooks 2>/dev/null || true
-        git add .
-        git commit -q -m "Initial project setup
+    # Initialize git and push to GitHub
+    git init -q -b main
+    git config core.hooksPath .githooks 2>/dev/null || true
+    git add .
+    git commit -q -m "Initial project setup
 
 Created with: dev init $project_name
 Seed project - type determined during /planning"
-        log_success "Initialized git (main branch)"
+    log_success "Initialized git (main branch)"
 
-        # Create GitHub repo
-        if [[ -n "$github_org" ]] && command -v gh &>/dev/null; then
-            log_info "Creating GitHub repo: $github_org/$project_name"
-            if gh repo create "$github_org/$project_name" --private --source=. --remote=origin 2>/dev/null; then
-                gh repo edit "$github_org/$project_name" --default-branch main 2>/dev/null && \
-                    log_success "Set default branch to main"
-                gh api "repos/$github_org/$project_name/actions/permissions/workflow" \
-                    --method PUT -F default_workflow_permissions=write -F can_approve_pull_request_reviews=false &>/dev/null && \
-                    log_success "Set workflow permissions"
-                git push -u origin main 2>/dev/null && log_success "Pushed to GitHub"
-            fi
-        fi
-    fi
+    log_info "Creating GitHub repo: $github_org/$project_name"
+    gh repo create "$github_org/$project_name" --private --source=. --remote=origin || { log_error "Failed to create GitHub repo"; exit 1; }
+    gh repo edit "$github_org/$project_name" --default-branch main 2>/dev/null
+    log_success "Set default branch to main"
+    gh api "repos/$github_org/$project_name/actions/permissions/workflow" \
+        --method PUT -F default_workflow_permissions=write -F can_approve_pull_request_reviews=false &>/dev/null
+    log_success "Set workflow permissions"
+    git push -u origin main || { log_error "Failed to push to GitHub"; exit 1; }
+    log_success "Pushed to GitHub"
 
     echo ""
     log_success "Project created: $project_path"
     echo ""
 
-    # Ask to start Claude Code
-    read -p "Start Claude Code now? (Y/n) " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]] || [[ -z $REPLY ]]; then
-        if command -v claude-start &>/dev/null; then
-            cd "$project_path"
-            exec claude-start
-        else
-            log_error "claude-start not found in PATH"
-            echo "Next steps:"
-            echo "  1. cd $project_name"
-            echo "  2. Run claude-start"
-            echo "  3. Run /planning to determine project type and create plan"
-        fi
-    else
-        echo "Next steps:"
-        echo "  1. cd $project_name"
-        echo "  2. Run claude-start"
-        echo "  3. Run /planning to determine project type and create plan"
-        echo ""
-    fi
+    # Start Claude Code
+    cd "$project_path"
+    exec claude-start
 }
 
 # ============================================================
