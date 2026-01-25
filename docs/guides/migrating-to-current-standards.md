@@ -42,7 +42,9 @@ Current expected structure (from `standards/project-structure.yaml`):
 ├── discoveries/
 ├── ideas/
 ├── project.yaml
-└── (working files: status.md, backlog.md, discovery.md)
+└── (working files: backlog.md, discovery.md)
+
+Note: `status.md` and `sessions/` are gitignored (ephemeral work state).
 
 .claude/
 ├── commands/     (full copies from standards)

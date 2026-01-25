@@ -32,9 +32,10 @@ Project Structure:
   .project/
     ├── project.yaml ──→ Deployment config
     ├── plans/ ────────→ Implementation plans
-    ├── sessions/ ─────→ Session handoffs
+    ├── sessions/ ─────→ Session handoffs (gitignored)
     ├── reviews/ ──────→ Code review reports
-    └── discoveries/ ──→ Archived discovery docs
+    ├── discoveries/ ──→ Archived discovery docs
+    └── status.md ─────→ Current work state (gitignored)
 
   .claude/
     ├── commands/ ─────→ Full copies from standards/commands/
