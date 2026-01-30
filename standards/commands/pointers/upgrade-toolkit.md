@@ -72,7 +72,101 @@ done
 
 For missing files, copy from templates and substitute placeholders.
 
-### 4. Check & Fix Gitignore
+### 4. Migrate Legacy Session Files
+
+**Detect old session format:**
+
+Check if `.project/session.yaml` exists and contains old schema indicators:
+- Has `status:` field (old format tracks status here)
+- Has `phase:` field
+- Missing `mode:` field (new format requirement)
+
+Check if `.project/status.yaml` exists (old separate status tracking).
+
+**Migration strategy:**
+
+Use Python to safely migrate YAML data:
+
+```bash
+# Check if migration needed
+if [[ -f .project/session.yaml ]]; then
+  if grep -q '^\s*status:' .project/session.yaml || \
+     grep -q '^\s*phase:' .project/session.yaml || \
+     ! grep -q '^\s*mode:' .project/session.yaml; then
+
+    # Run Python migration script
+    python3 << 'PYPYTHON'
+import yaml
+from datetime import datetime, timezone
+from pathlib import Path
+
+timestamp = datetime.now().strftime("%Y-%m-%d-%H%M")
+timestamp_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z")
+
+# Backup old session.yaml
+old_session = Path(".project/session.yaml")
+backup_path = Path(f".project/sessions/legacy-session-{timestamp}.yaml")
+backup_path.write_text(old_session.read_text())
+print(f"✓ Backed up old session.yaml to sessions/legacy-session-{timestamp}.yaml")
+
+# Load old session data
+with old_session.open() as f:
+    old_data = yaml.safe_load(f)
+
+# Load new session template
+template_path = Path.home() / "dev-toolkit/standards/schemas/session.yaml"
+with template_path.open() as f:
+    new_data = yaml.safe_load(f)
+
+# Migrate preserved fields
+if old_data.get("decisions"):
+    new_data["decisions"] = old_data["decisions"]
+if old_data.get("blockers"):
+    new_data["blockers"] = old_data["blockers"]
+if old_data.get("next"):
+    new_data["next"] = old_data["next"]
+if old_data.get("notes"):
+    new_data["notes"] = old_data["notes"]
+
+# Set timestamps
+new_data["started"] = timestamp_iso
+new_data["last_updated"] = timestamp_iso
+new_data["update_source"] = "migration"
+
+# Write new session.yaml
+with old_session.open("w") as f:
+    yaml.dump(new_data, f, default_flow_style=False, sort_keys=False)
+
+print("✓ Migrated session.yaml to new schema")
+PYPYTHON
+  fi
+fi
+
+# Handle old status.yaml
+if [[ -f .project/status.yaml ]]; then
+  timestamp=$(date +%Y-%m-%d-%H%M)
+  mv .project/status.yaml .project/sessions/legacy-status-${timestamp}.yaml
+  echo "✓ Archived old status.yaml to sessions/legacy-status-${timestamp}.yaml"
+  echo "  Note: status.yaml is deprecated - use /backlog to create status.md"
+fi
+```
+
+**What gets preserved:**
+- `decisions[]` - Historical decisions carry forward
+- `blockers[]` - Active blockers carry forward
+- `next[]` - Next steps carry forward
+- `notes` - Context carries forward
+
+**What gets reset:**
+- `mode` → `idle` (new session starts fresh)
+- `focus` → empty (no active task)
+- `started/last_updated` → current timestamp
+
+**Old status.yaml:**
+- Archived to `.project/sessions/legacy-status-YYYY-MM-DD-HHMM.yaml`
+- User runs `/backlog` to create new `status.md` format when ready
+
+### 5. Check & Fix Gitignore
 
 Ensure `.gitignore` has required entries for ephemeral project files:
 
@@ -145,7 +239,7 @@ EOF
 done
 ```
 
-### 8. Report
+### 9. Report
 
 ```
 Upgrade Complete
@@ -170,6 +264,8 @@ Upgrade Complete
 
 Changes:
   ✓ Created .project/ideas
+  ✓ Migrated session.yaml to new schema (backed up to sessions/)
+  ✓ Archived status.yaml to sessions/
   ✓ Added .project/status.md to .gitignore
   ✓ Updated review-checklist.md
   ✓ Refreshed 12 commands

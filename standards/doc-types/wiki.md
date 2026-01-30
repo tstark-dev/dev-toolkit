@@ -220,8 +220,8 @@ Deploy generated wiki pages to the self-hosted MkDocs wiki with intelligent plac
 
 **Prerequisites:**
 - Must have already run `/generate-docs wiki` to generate pages in `docs/wiki/`
-- MCP tools must be available (mcp__wiki__* functions)
-- Wiki must be accessible at configured location
+- Wiki MCP server must be configured in `~/dev-toolkit/mcp-config.json`
+- Wiki must be accessible at configured location (SMB mount at `/mnt/machine11/mycloud/apps/mkdocs`)
 
 #### Process
 
@@ -233,7 +233,16 @@ Check that `docs/wiki/` exists and contains generated pages:
 
 **2. Analyze Current Wiki Structure**
 
-Use `mcp__wiki__list_pages()` to scan existing wiki.
+Scan existing wiki via subprocess to understand current taxonomy.
+
+**Execute via Bash:**
+```bash
+claude -p "Use mcp__wiki__list_pages() to list all wiki pages. Group them by top-level folder (projects/, homelab/, reference/, campaigns/, logs/). For each top-level folder, show the second-level subdirectories (subtypes). Format as: Bucket > Subtype > (count of pages)" \
+  --mcp-config ~/dev-toolkit/mcp-config.json \
+  --strict-mcp-config \
+  --dangerously-skip-permissions \
+  --print
+```
 
 Verify expected taxonomy structure exists:
 ```
@@ -373,38 +382,90 @@ Use AskUserQuestion tool to confirm:
 
 If subtype creation needed, get separate approval for that first.
 
-**7. Execute Deployment**
+**7. Execute Deployment via Subprocess**
 
-**7.1 Create folder index.md first:**
+Deploy pages using a subprocess Claude session with wiki MCP access.
 
-Before deploying pages, create an `index.md` for the project folder:
-```markdown
----
-title: "Project-Name"
----
+**7.1 Prepare deployment data:**
+
+Gather all information needed for deployment:
+- Project path (current working directory)
+- Target wiki path (from step 5)
+- List of pages in `docs/wiki/` with their content
+- Project name in Title Case with hyphens
+
+**7.2 Construct deployment prompt:**
+
+Create a detailed prompt for the subprocess that includes:
+
+```
+Deploy wiki pages to the wiki.
+
+Project: {project-name}
+Source: {project-path}/docs/wiki/
+Target: {target-path} (e.g., projects/personal/voice-assistant-client/)
+
+Pages to deploy:
+{list each page with filename}
+
+Instructions:
+
+1. Create folder index.md first:
+   - Path: {target-path}/index.md
+   - Content:
+     ---
+     title: "{Project-Name}"
+     ---
+   - Use mcp__wiki__create_page(path="{target-path}/index.md", title="{Project-Name}", content="---\ntitle: \"{Project-Name}\"\n---")
+
+2. For each page in the list:
+   a. Read the local file: {project-path}/docs/wiki/{filename}
+   b. Remove any # h1 header if present (Quartz uses filename as title)
+   c. Determine target: {target-path}/{Capitalized-Filename}.md
+   d. Call mcp__wiki__create_page(path=target, title=filename_without_extension, content=processed_content)
+   e. Track success/failure
+
+3. Report results in this format:
+   Deployment Complete
+
+   Pages deployed: X/Y successful
+
+   Deployed to wiki:
+     ✓ Overview.md → {target-path}/Overview.md
+     ✓ Getting-Started.md → {target-path}/Getting-Started.md
+     ...
+
+   Wiki URL: wiki.local.fbnapps.com
+
+   [If failures:]
+   Failed:
+     ✗ page-name.md - error message
 ```
 
-This makes the folder show a proper title in the explorer and folder listing.
-- Title should be the project name in Title Case with hyphens
-- Example: `Wiki-MCP`, `Traefik-Config`, `Kubernetes-Patterns`
-- No content needed - FolderPage plugin auto-generates the listing
+**7.3 Execute subprocess:**
 
-**7.2 Deploy pages with Quartz naming:**
+Run deployment via Bash tool:
 
-**For each generated page in docs/wiki/:**
-1. Read page content from local file: `docs/wiki/{page-name}.md`
-2. Convert filename to Capitalized format: `overview.md` → `Overview.md`
-3. Determine target path: `{bucket}/{subtype}/{project-name}/{Page-Name}.md`
-   - Example: `projects/personal/wiki-mcp/Overview.md`
-   - Example: `projects/personal/wiki-mcp/Api-Reference.md`
-4. Remove any `# Title` header from content (Quartz uses filename as title)
-5. Call `mcp__wiki__create_page(path, title, content)`
-6. Track success/failure for each page
+```bash
+cd {project-path} && \
+claude -p "{deployment-prompt}" \
+  --mcp-config ~/dev-toolkit/mcp-config.json \
+  --strict-mcp-config \
+  --dangerously-skip-permissions \
+  --print
+```
 
-**If new subtype needs creation:**
-1. Create empty `.gitkeep` or `index.md` in new subtype directory first
-2. Update navigation to include new subtype section
-3. Then deploy project pages under that subtype
+**Important:**
+- Use `--mcp-config ~/dev-toolkit/mcp-config.json` to load wiki MCP
+- Use `--strict-mcp-config` to avoid loading other MCP servers
+- Use `--dangerously-skip-permissions` to auto-approve MCP tool usage
+- Use `--print` for non-interactive execution
+- The subprocess will have wiki MCP tools available even if parent session doesn't
+- Escape the prompt properly for bash (use heredoc or careful quoting)
+
+**7.4 Capture and display output:**
+
+The subprocess will output the deployment results. Display them to the user.
 
 **8. Report Results**
 

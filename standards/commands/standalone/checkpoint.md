@@ -54,7 +54,33 @@ Check `.project/plans/` for any plans with `status: completed`:
 - Skip plans already in archive directory
 - This is a cleanup step - ensures old completed plans don't clutter active plans list
 
-### 3. Update Pointer File
+### 3. Generate Last Topic Recap
+
+Generate a 2-sentence recap of the last topic discussed in this session:
+- First sentence: What was discussed (problem/context/topic)
+- Second sentence: What action was taken (decision made, file created, work completed)
+- Be factual and concise
+- Focus on the last substantive topic before the /checkpoint command
+
+**Example format:**
+> "We discussed that the voice-assistant-server requires PAO to expose a POST /process endpoint that doesn't currently exist, and confirmed it's not in the backlog, plans, or existing ideas. I created an idea file capturing the complete contract from voice-assistant-server, including the request/response format, PAO's responsibilities for command interpretation and tool execution, and implementation considerations."
+
+### 4. Update session.yaml
+
+Update `.project/session.yaml` with the recap:
+- Add or update the `last_topic` field at the top level
+- Set value to the 2-sentence recap from step 3
+- Update `last_updated` timestamp
+- Update `update_source` to "checkpoint"
+
+**Example:**
+```yaml
+last_updated: "2026-01-26T15:30:00-07:00"
+update_source: "checkpoint"
+last_topic: "We discussed X. I did Y."
+```
+
+### 5. Update Pointer File
 
 Create or overwrite `.project/sessions/latest-summary.md` with a pointer to the archive:
 
@@ -66,7 +92,7 @@ See: .project/sessions/YYYY-MM-DD_HHMMSS.md
 
 Replace `YYYY-MM-DD_HHMMSS.md` with the actual archive filename created in step 1.
 
-### 4. Display Completion Banner
+### 6. Display Completion Banner
 
 After all checkpoint files are written, display this banner:
 

@@ -191,7 +191,7 @@ Seed project - type determined during /planning"
 
     log_info "Creating GitHub repo: $github_org/$project_name"
     gh repo create "$github_org/$project_name" --private --source=. --remote=origin || { log_error "Failed to create GitHub repo"; exit 1; }
-    gh repo edit "$github_org/$project_name" --default-branch main 2>/dev/null
+    gh repo edit "$github_org/$project_name" --default-branch main 2>/dev/null || true
     log_success "Set default branch to main"
     gh api "repos/$github_org/$project_name/actions/permissions/workflow" \
         --method PUT -F default_workflow_permissions=write -F can_approve_pull_request_reviews=false &>/dev/null

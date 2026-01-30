@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "wiki": {
+      "command": "/home/tyler/projects/software/personal/wiki-mcp/.venv/bin/python",
+      "args": [
+        "/home/tyler/projects/software/personal/wiki-mcp/src/wiki_mcp/server.py"
+      ]
+    }
+  }
+}

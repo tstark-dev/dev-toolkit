@@ -1,3 +1,3 @@
 # Checkpoint Command
 
-See: ../../standards/commands/checkpoint.md
+See: ../../standards/commands/standalone/checkpoint.md

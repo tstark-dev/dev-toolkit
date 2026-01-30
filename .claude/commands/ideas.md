@@ -1,3 +1,3 @@
 # Ideas Command
 
-See: ../../standards/commands/ideas.md
+See: ../../standards/commands/standalone/ideas.md

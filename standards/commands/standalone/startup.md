@@ -18,6 +18,13 @@ Present current state summary, then **always end with**:
 Next: /command because [reason]
 ```
 
+If `.project/session.yaml` contains a `last_topic` field, display it after the "Next:" line:
+
+```
+---
+Last thing we discussed: [2-sentence recap from session.yaml]
+```
+
 ## State Machine Logic
 
 Determine next command based on project state:

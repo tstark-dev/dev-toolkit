@@ -1,3 +1,3 @@
 # Startup Command
 
-See: ../../standards/commands/startup.md
+See: ../../standards/commands/standalone/startup.md
