@@ -13,6 +13,13 @@ Generate structured wiki documentation pages for a project.
 
 Analyze project documentation and codebase to generate appropriate wiki pages in `docs/wiki/`. Only generates pages that are relevant to the project type and available information.
 
+**Scope:** Document **this project only**. Do not document:
+- Dev-toolkit (that's infrastructure, not the project)
+- Deployment details (machines, ports, hostnames, Traefik configuration)
+- Infrastructure setup
+
+Focus on: the project's features, usage, API, architecture, how to run/develop it.
+
 ## When to Use
 
 - After project implementation is complete or substantially complete

@@ -6,6 +6,13 @@ Generate conversational project documentation.
 
 Create `docs/project-overview.md` - a human-friendly explanation of what the project is, why it exists, and how it works at a high level. Written for someone who wants to understand the project without diving into code.
 
+**Scope:** Document **this project only**. Do not document:
+- Dev-toolkit (that's infrastructure, not the project)
+- Deployment details (machines, ports, hostnames, Traefik)
+- Infrastructure configuration
+
+Focus on: what the project does, why it exists, how it works, design decisions.
+
 ## When to Use
 
 - After initial implementation is complete

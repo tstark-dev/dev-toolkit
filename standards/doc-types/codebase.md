@@ -6,6 +6,13 @@ Generate technical codebase documentation.
 
 Create `docs/codebase-overview.md` - a comprehensive technical reference for the codebase. Written for developers who need to understand the implementation details, modify the code, or debug issues.
 
+**Scope:** Document **this project's codebase only**. Do not document:
+- Dev-toolkit (that's infrastructure, not the project)
+- Deployment details (machines, ports, hostnames, Traefik)
+- Infrastructure configuration
+
+Focus on: source code, architecture, components, data flow, dependencies, testing.
+
 ## When to Use
 
 - After initial implementation is complete

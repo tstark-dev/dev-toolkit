@@ -6,6 +6,13 @@ Generate compressed project context for Claude consumption.
 
 Create `docs/mini-overview.md` - an ultra-dense context snapshot that lets Claude quickly understand a project. Reads existing documentation and compresses it into essential facts.
 
+**Scope:** Document **this project only**. Do not document:
+- Dev-toolkit (that's infrastructure, not the project)
+- Deployment details (machines, ports, hostnames, Traefik)
+- Infrastructure configuration
+
+Focus on: tech stack, architecture, key files, external dependencies the project uses.
+
 ## When to Use
 
 - When another project needs to understand this project

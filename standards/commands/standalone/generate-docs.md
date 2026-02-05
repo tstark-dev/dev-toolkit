@@ -10,13 +10,13 @@ Generate documentation. Dispatches to doc-type specs in dev-toolkit.
 
 ## Available Types
 
-- **all** - Generate all docs in optimal order (recommended)
+- **all** - Generate core docs in optimal order: codebase → overview full → overview mini
 - **codebase** - Generate `docs/codebase-overview.md` (technical deep dive)
 - **overview** - Generate project overview docs
   - `overview full` - `docs/project-overview.md` (what/why)
   - `overview mini` - `docs/mini-overview.md` (compressed context)
   - `overview` (no arg) - Show these options
-- **wiki** - Generate wiki pages (`wiki` or `wiki deploy`)
+- **wiki** - Generate wiki pages (`wiki` or `wiki deploy`) - standalone only
 
 ## Dependency Chain
 
@@ -24,13 +24,13 @@ Docs build on each other for best quality:
 
 ```
 codebase → overview full → overview mini
-                       ↘        ↓
-                         → wiki ←
+
+codebase + overview full → wiki (standalone)
 ```
 
 - **overview full** benefits from codebase doc
 - **overview mini** compresses overview full
-- **wiki** uses both codebase and overview full
+- **wiki** uses both codebase and overview full (run separately with `/generate-docs wiki`)
 
 Running individual commands works but may produce lower quality if dependencies are missing.
 
@@ -49,18 +49,14 @@ Generate all documentation in optimal order using subagents with cost-optimized 
    - Reads codebase doc from disk
    - Writes `docs/project-overview.md`
 
-3. **Spawn parallel agents:**
-   - **overview mini agent** (model: sonnet)
-     - Reads overview full from disk
-     - Writes `docs/mini-overview.md`
-   - **wiki agent** (model: sonnet)
-     - Reads codebase + overview full from disk
-     - Writes to `docs/wiki/`
+3. **Spawn overview mini agent** (model: sonnet) → wait for completion
+   - Reads overview full from disk
+   - Writes `docs/mini-overview.md`
 
 4. **Report results:**
    - List all generated files with sizes
    - Total token usage estimate
-   - Next steps (e.g., `/generate-docs wiki deploy`)
+   - Note: Run `/generate-docs wiki` separately to generate wiki pages
 
 **Agent prompts:**
 
