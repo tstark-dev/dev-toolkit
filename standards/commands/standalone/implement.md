@@ -22,9 +22,11 @@
 
 2. **Load status**
    - Check if `.project/status.md` exists
-   - If missing: tell user "No status.md found. Run /backlog first." and stop
+   - If missing or empty:
+     - **Standard mode:** tell user "No status.md found. Run /backlog first." and stop
+     - **Auto mode:** auto-fetch first block from backlog (see Auto Mode section)
    - Read `.project/status.md`
-   - If empty or invalid format: tell user "status.md is empty or invalid. Run /backlog to load work." and stop
+   - If invalid format: tell user "status.md is invalid." and stop
    - Identify current block and tasks with time estimates
    - Find first incomplete task (or resume in-progress task)
 
@@ -70,7 +72,10 @@
      - If working from a plan in `.project/plans/`, update plan status to `completed`
      - Move plan file to `.project/plans/archive/`
      - Use Bash `mv` command: `mv .project/plans/plan-name.md .project/plans/archive/`
-   - Inform user: "Block complete. Velocity: X.XX. Run /backlog for next block"
+   - **Standard mode:** Inform user: "Block complete. Velocity: X.XX. Run /backlog for next block"
+   - **Auto mode:** Check backlog for remaining blocks:
+     - If blocks remain: auto-fetch next block, continue implementation loop
+     - If no blocks remain: report overall completion with cumulative metrics
 
 ---
 
@@ -158,12 +163,46 @@
 ## Usage
 
 ```bash
-/implement
+/implement           # Standard mode - work current block
+/implement auto      # Auto mode - work all blocks until done
 ```
 
-No arguments needed - reads from `.project/status.md`.
+### Standard Mode (default)
 
-If status.md doesn't exist, tell user to run `/backlog` first.
+Reads from `.project/status.md`. If status.md doesn't exist, tell user to run `/backlog` first.
+
+### Auto Mode
+
+Autonomous execution through entire backlog without manual intervention.
+
+**Behavior:**
+1. If no `.project/status.md` exists (or is empty): auto-fetch first block from backlog
+2. Work the block using standard implementation flow
+3. When block completes: auto-update backlog, auto-fetch next block
+4. Continue until backlog exhausted or stopped
+
+**Stop conditions:**
+- Backlog exhausted (all blocks complete) - success exit
+- Error or blocker encountered - stop and report
+- User interrupt - stop at current point
+
+**Auto-fetch logic** (replaces "Run /backlog first" message):
+1. Read `.project/backlog.md`
+2. Find first block under "## Block X:" (not under "Completed Blocks")
+3. Create `.project/status.md` with block tasks and estimates
+4. Move pulled block to "Completed Blocks" section (mark as in-progress)
+5. Continue to standard implementation flow
+
+**Block transition** (replaces "Run /backlog for next block" message):
+1. Complete current block (update metrics, archive plan if final block)
+2. Check backlog for remaining blocks
+3. If blocks remain: auto-fetch next block, continue implementation
+4. If no blocks remain: report completion with overall metrics
+
+**On blocker:**
+- Stop auto mode immediately
+- Report the blocker clearly
+- User must resolve and restart with `/implement auto` or `/implement` for single block
 
 ---
 
@@ -210,4 +249,5 @@ If you discover issues during implementation:
 When all tasks in status.md are complete:
 - Mark all as checked: `- [x]`
 - Update progress count to match total
-- Inform user: "Block complete. Run /backlog for next block"
+- **Standard mode:** Inform user: "Block complete. Run /backlog for next block"
+- **Auto mode:** Auto-fetch next block or report overall completion

@@ -358,9 +358,9 @@
     "environments": {
       "dev": {
         "machine": "machine_12",
-        "port": 9000,
+        "port": 9700,
         "status": "running",
-        "deployed_at": "2026-01-25T04:49:01.553944Z",
+        "deployed_at": "2026-02-04T06:20:42.517419Z",
         "compose_file": "/home/tyler/projects/software/personal/pao/docker-compose.dev.yml"
       }
     },
@@ -379,5 +379,47 @@
       }
     },
     "project_name": "financial-sync"
+  },
+  "voice-assistant-server": {
+    "name": "voice-assistant-server",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9810,
+        "status": "running",
+        "deployed_at": "2026-02-04T06:57:04.331265Z",
+        "compose_file": "/home/tyler/projects/software/personal/voice-assistant-server/docker-compose.dev.yml"
+      }
+    },
+    "project_name": "voice-assistant-server"
+  },
+  "ha_command_processor": {
+    "name": "ha_command_processor",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-02-04T06:01:37.583218Z",
+        "compose_file": "/home/tyler/projects/software/personal/ha-command-processor/docker-compose.dev.yml"
+      }
+    },
+    "project_name": "ha-command-processor"
+  },
+  "voice-assistant-client": {
+    "name": "voice-assistant-client",
+    "type": "web-service",
+    "environments": {
+      "dev": {
+        "machine": "machine_12",
+        "port": 9000,
+        "status": "running",
+        "deployed_at": "2026-02-04T06:28:21.488185Z",
+        "compose_file": "/home/tyler/projects/software/personal/voice-assistant-client/docker-compose.dev.yml"
+      }
+    },
+    "project_name": "voice-assistant-client"
   }
 }

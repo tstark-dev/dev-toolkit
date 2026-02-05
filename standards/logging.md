@@ -1,13 +1,181 @@
-# Structured Logging Standard
+# Observability Standard
 
-All dev-toolkit projects must use structured logging with JSON output for production environments.
+All dev-toolkit projects must implement structured logging and distributed tracing using OpenTelemetry.
 
 ## Purpose
 
 - Enable log aggregation across services in Grafana Loki
+- Enable distributed tracing across services in Grafana Tempo
+- Correlate logs and traces via trace ID for end-to-end debugging
 - Provide consistent queryable fields for debugging and monitoring
-- Support request tracing across distributed operations
 - Maintain compatibility with industry standards (OpenTelemetry, W3C Trace Context)
+
+## Infrastructure
+
+| Service | URL | Purpose |
+|---------|-----|---------|
+| Loki | https://loki.local.fbnapps.com | Log aggregation |
+| Tempo | https://tempo.local.fbnapps.com | Distributed tracing |
+| Grafana | https://grafana.local.fbnapps.com | Visualization |
+
+All services run on machine_11 as Docker containers.
+
+---
+
+## OpenTelemetry Tracing
+
+### Overview
+
+OpenTelemetry provides distributed tracing to track requests across service boundaries. Traces are exported to Tempo and correlated with logs via trace ID.
+
+### Trace Architecture
+
+```
+Request Entry → Span Created → Child Spans → Span Ended → Export to Tempo
+                    │
+                    └── trace_id injected into all logs
+```
+
+### Required Configuration
+
+**Environment Variables:**
+
+```bash
+OTEL_SERVICE_NAME=pao                           # Service name (from project.yaml)
+OTEL_EXPORTER_OTLP_ENDPOINT=https://tempo.local.fbnapps.com
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf       # or grpc
+OTEL_TRACES_SAMPLER=always_on                   # or parentbased_traceidratio for sampling
+OTEL_TRACES_SAMPLER_ARG=1.0                     # Sample rate (1.0 = 100%)
+```
+
+### Span Naming Conventions
+
+| Operation Type | Span Name Pattern | Example |
+|---------------|-------------------|---------|
+| HTTP endpoint | `HTTP {method} {route}` | `HTTP POST /command` |
+| WebSocket | `WS {event}` | `WS connection`, `WS message` |
+| Database | `DB {operation} {table}` | `DB SELECT users` |
+| External call | `{service} {operation}` | `HomeAssistant light.turn_on` |
+| Internal | `{module}.{function}` | `classification.classify_intent` |
+
+### Span Attributes
+
+**Required attributes for HTTP spans:**
+
+| Attribute | Description | Example |
+|-----------|-------------|---------|
+| `http.method` | HTTP method | `POST` |
+| `http.route` | Route pattern | `/command` |
+| `http.status_code` | Response status | `200` |
+| `http.url` | Full URL | `http://pao:8000/command` |
+
+**Required attributes for all spans:**
+
+| Attribute | Description | Example |
+|-----------|-------------|---------|
+| `service.name` | Service name | `pao` |
+| `service.version` | Service version | `1.0.0` |
+| `deployment.environment` | Environment | `dev`, `prod` |
+
+### Context Propagation
+
+Use W3C Trace Context for propagating trace context between services:
+
+```
+traceparent: 00-{trace_id}-{span_id}-{flags}
+```
+
+Example header:
+```
+traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
+```
+
+**Python (automatic with OpenTelemetry instrumentation):**
+```python
+# Incoming: automatically extracted from headers
+# Outgoing: automatically injected into headers for httpx/requests/aiohttp
+```
+
+### Python Implementation
+
+**Dependencies:**
+```
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-httpx
+opentelemetry-instrumentation-logging
+```
+
+**Configuration (in app startup):**
+```python
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource, SERVICE_NAME, SERVICE_VERSION, DEPLOYMENT_ENVIRONMENT
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+
+def configure_tracing(service_name: str, environment: str, version: str = "1.0.0"):
+    resource = Resource(attributes={
+        SERVICE_NAME: service_name,
+        SERVICE_VERSION: version,
+        DEPLOYMENT_ENVIRONMENT: environment,
+    })
+
+    provider = TracerProvider(resource=resource)
+    processor = BatchSpanProcessor(OTLPSpanExporter())
+    provider.add_span_processor(processor)
+    trace.set_tracer_provider(provider)
+
+    # Auto-instrument FastAPI
+    FastAPIInstrumentor.instrument()
+
+    # Auto-instrument outgoing HTTP calls
+    HTTPXClientInstrumentor().instrument()
+
+def get_tracer(name: str) -> trace.Tracer:
+    return trace.get_tracer(name)
+```
+
+**Creating custom spans:**
+```python
+tracer = get_tracer(__name__)
+
+with tracer.start_as_current_span("classify_intent") as span:
+    span.set_attribute("input.length", len(text))
+    result = classify(text)
+    span.set_attribute("intent", result.intent)
+    return result
+```
+
+### Log-Trace Correlation
+
+Logs MUST include `trace_id` and `span_id` from the current OpenTelemetry context:
+
+```python
+from opentelemetry import trace
+
+def get_trace_context() -> dict:
+    span = trace.get_current_span()
+    ctx = span.get_span_context()
+    if ctx.is_valid:
+        return {
+            "trace_id": format(ctx.trace_id, "032x"),
+            "span_id": format(ctx.span_id, "016x"),
+        }
+    return {}
+```
+
+**structlog processor for automatic injection:**
+```python
+def add_trace_context(logger, method_name, event_dict):
+    ctx = get_trace_context()
+    event_dict.update(ctx)
+    return event_dict
+```
 
 ---
 
@@ -25,7 +193,8 @@ All dev-toolkit projects must use structured logging with JSON output for produc
   "message": "Request completed",
   "service": "pao",
   "environment": "prod",
-  "trace_id": "550e8400-e29b-41d4-a716-446655440000",
+  "trace_id": "0af7651916cd43dd8448eb211c80319c",
+  "span_id": "b7ad6b7169203331",
   "logger": "pao.api.app",
   "filename": "app.py",
   "lineno": 62,
@@ -59,7 +228,8 @@ These fields SHOULD be included when applicable:
 
 | Field | Type | Description | Example |
 |-------|------|-------------|---------|
-| `trace_id` | string | Request/trace correlation ID (UUID) | `"550e8400-e29b-41d4-a716-446655440000"` |
+| `trace_id` | string | OpenTelemetry trace ID (32 hex chars) | `"0af7651916cd43dd8448eb211c80319c"` |
+| `span_id` | string | OpenTelemetry span ID (16 hex chars) | `"b7ad6b7169203331"` |
 | `logger` | string | Logger/module name | `"pao.api.app"` |
 | `filename` | string | Source file name | `"app.py"` |
 | `lineno` | integer | Line number in source file | `62` |
@@ -72,9 +242,12 @@ Include `filename`, `lineno`, and `func_name` for all log levels except `debug` 
 ### Trace Correlation
 
 For request-scoped operations:
-- Generate a `trace_id` (UUID v4) at request entry point
-- Bind to logging context for entire request lifecycle
-- Propagate to downstream services if applicable
+- Extract `trace_id` and `span_id` from OpenTelemetry context
+- Inject into all log entries automatically via structlog processor
+- Use 32-character hex format for trace_id (OpenTelemetry standard)
+- Use 16-character hex format for span_id (OpenTelemetry standard)
+
+**Grafana correlation:** In Grafana, configure Loki data source with "Derived fields" to link `trace_id` to Tempo for seamless log-to-trace navigation.
 
 ---
 
@@ -209,40 +382,116 @@ When logging exceptions:
 
 ## Language-Specific Implementations
 
-### Python (Recommended: structlog)
+### Python (Recommended: structlog + OpenTelemetry)
 
-**Why structlog:**
-- Native JSON support
-- Context binding for request tracing
-- Processor pipeline for field manipulation
-- Excellent performance
+**Why structlog + OpenTelemetry:**
+- Native JSON support with structlog
+- Distributed tracing with OpenTelemetry
+- Automatic trace context injection
+- Auto-instrumentation for FastAPI, httpx, etc.
 
-**Reference implementation:** See [`/templates/logging/python-structlog/`](../templates/logging/python-structlog/)
+**Dependencies:**
+```
+# Logging
+structlog
 
-**Files:**
-- `config.py` - Complete logger configuration matching this standard
-- `example.py` - Usage patterns and examples
-- `requirements.txt` - Dependencies
-- `README.md` - Quick start guide
+# OpenTelemetry core
+opentelemetry-api
+opentelemetry-sdk
 
-**Quick start:**
+# Exporters
+opentelemetry-exporter-otlp-proto-http
+
+# Auto-instrumentation
+opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-httpx
+opentelemetry-instrumentation-logging
+```
+
+**Complete initialization:**
 ```python
-from myproject.config.logging import configure_logging, get_logger, bind_context
+import structlog
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.resources import Resource, SERVICE_NAME, SERVICE_VERSION, DEPLOYMENT_ENVIRONMENT
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
-# Initialize (in main.py)
-configure_logging(
-    service_name="my-service",
+def get_trace_context(logger, method_name, event_dict):
+    """Structlog processor to inject trace context."""
+    span = trace.get_current_span()
+    ctx = span.get_span_context()
+    if ctx.is_valid:
+        event_dict["trace_id"] = format(ctx.trace_id, "032x")
+        event_dict["span_id"] = format(ctx.span_id, "016x")
+    return event_dict
+
+def configure_observability(
+    service_name: str,
+    environment: str,
+    version: str = "1.0.0",
+    tempo_endpoint: str = "https://tempo.local.fbnapps.com",
+):
+    # Configure tracing
+    resource = Resource(attributes={
+        SERVICE_NAME: service_name,
+        SERVICE_VERSION: version,
+        DEPLOYMENT_ENVIRONMENT: environment,
+    })
+    provider = TracerProvider(resource=resource)
+    exporter = OTLPSpanExporter(endpoint=f"{tempo_endpoint}/v1/traces")
+    provider.add_span_processor(BatchSpanProcessor(exporter))
+    trace.set_tracer_provider(provider)
+
+    # Auto-instrument
+    FastAPIInstrumentor.instrument()
+    HTTPXClientInstrumentor().instrument()
+
+    # Configure structlog with trace context injection
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            get_trace_context,  # Inject trace_id and span_id
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
+        context_class=dict,
+        logger_factory=structlog.PrintLoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+def get_logger(name: str):
+    return structlog.get_logger(name)
+
+def get_tracer(name: str):
+    return trace.get_tracer(name)
+```
+
+**Usage:**
+```python
+# Initialize once at startup
+configure_observability(
+    service_name="pao",
     environment="prod",
-    log_level="INFO",
 )
 
-# Use in modules
+# Get logger and tracer
 logger = get_logger(__name__)
-logger.info("Application started")
+tracer = get_tracer(__name__)
 
-# Request tracing
-bind_context(trace_id=request_id)
-logger.info("Request completed", status_code=200)
+# Logs automatically include trace_id and span_id
+logger.info("Request received", path="/command")
+
+# Create custom spans for important operations
+with tracer.start_as_current_span("process_audio") as span:
+    span.set_attribute("audio.size_bytes", len(audio_data))
+    result = transcribe(audio_data)
+    span.set_attribute("transcript.length", len(result))
+    logger.info("Audio transcribed", words=len(result.split()))
 ```
 
 ### JavaScript/Node.js (Recommended: pino)
@@ -268,13 +517,22 @@ logger.info("Request completed", status_code=200)
 ## Testing
 
 ### Required Tests
+
+**Logging:**
 1. Verify all required fields present
 2. Verify timestamp is ISO 8601 UTC
 3. Verify JSON is valid and parseable
 4. Verify log levels work correctly
 5. Verify context binding propagates fields
+6. Verify trace_id and span_id present when in trace context
 
-### Example Test (Python)
+**Tracing:**
+1. Verify spans created for HTTP endpoints
+2. Verify span attributes set correctly
+3. Verify trace context propagated to downstream calls
+4. Verify spans exported to Tempo (integration test)
+
+### Example Tests (Python)
 ```python
 def test_structured_logging():
     log_output = capture_logs()
@@ -286,6 +544,30 @@ def test_structured_logging():
     assert log_entry["environment"] in ["dev", "prod"]
     assert "timestamp" in log_entry
     assert log_entry["level"] == "info"
+
+def test_trace_context_in_logs():
+    """Verify logs include trace context when inside a span."""
+    tracer = get_tracer(__name__)
+    log_output = capture_logs()
+
+    with tracer.start_as_current_span("test_span"):
+        logger.info("message inside span")
+
+    log_entry = json.loads(log_output)
+    assert "trace_id" in log_entry
+    assert "span_id" in log_entry
+    assert len(log_entry["trace_id"]) == 32  # 128-bit hex
+    assert len(log_entry["span_id"]) == 16   # 64-bit hex
+
+def test_span_attributes():
+    """Verify custom span attributes are set."""
+    tracer = get_tracer(__name__)
+    spans = capture_spans()
+
+    with tracer.start_as_current_span("process") as span:
+        span.set_attribute("custom.attr", "value")
+
+    assert spans[0].attributes["custom.attr"] == "value"
 ```
 
 ---
@@ -294,50 +576,87 @@ def test_structured_logging():
 
 ### Migrating Existing Projects
 
-1. **Install logging library**
-   - Python: `pip install structlog`
-   - Node.js: `npm install pino`
-   - Go: `go get -u go.uber.org/zap`
+1. **Install dependencies**
+   ```bash
+   pip install structlog opentelemetry-api opentelemetry-sdk \
+     opentelemetry-exporter-otlp-proto-http \
+     opentelemetry-instrumentation-fastapi \
+     opentelemetry-instrumentation-httpx
+   ```
 
-2. **Add configuration**
-   - **Python:** Copy `config.py` from [`/templates/logging/python-structlog/`](../templates/logging/python-structlog/)
-   - Update `service` name from `project.yaml`
-   - Set `environment` from env var
+2. **Add observability configuration**
+   - Create `config/observability.py` with `configure_observability()` function
+   - Call at application startup before creating FastAPI app
+   - Set environment variables for OTEL configuration
 
 3. **Update log statements**
-   - Replace old logger with structured logger
+   - Replace old logger with structlog
+   - Remove manual trace_id generation (now automatic from OpenTelemetry)
    - Rename fields to match standard:
      - `log_level` → `level`
      - `event` → `message`
-     - `request_id` → `trace_id`
-   - Add required fields if missing
+     - `request_id` → `trace_id` (now 32-char hex, not UUID)
 
-4. **Update tests**
-   - Update assertions for new field names
-   - Add tests for required fields
+4. **Add custom spans for important operations**
+   - Wrap significant processing blocks with spans
+   - Add meaningful attributes to spans
+   - Use consistent naming conventions
 
-5. **Update Loki queries/dashboards**
-   - Update field references in LogQL queries
-   - Update Grafana dashboard panels
+5. **Update tests**
+   - Add tests for trace context in logs
+   - Add tests for span creation and attributes
+
+6. **Configure Grafana**
+   - Add Tempo as data source
+   - Configure Loki derived field to link trace_id → Tempo
+   - Create dashboards with log-trace correlation
+
+### Environment Variables
+
+Add to deployment configuration:
+
+```bash
+# Required
+OTEL_SERVICE_NAME=my-service
+OTEL_EXPORTER_OTLP_ENDPOINT=https://tempo.local.fbnapps.com
+ENVIRONMENT=prod
+
+# Optional
+OTEL_TRACES_SAMPLER=always_on
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+```
 
 ### Backward Compatibility
 
-No backward compatibility required - this is a new standard. Projects may keep existing logging until ready to migrate.
+- Projects using UUID-based trace_id should migrate to 32-char hex format
+- Old logs without span_id will still work but won't have full trace correlation
 
 ---
 
 ## References
 
+### OpenTelemetry
+- [OpenTelemetry Python Documentation](https://opentelemetry.io/docs/languages/python/)
 - [OpenTelemetry Logs Specification](https://opentelemetry.io/docs/specs/otel/logs/)
+- [OpenTelemetry Tracing Specification](https://opentelemetry.io/docs/specs/otel/trace/)
 - [W3C Trace Context](https://www.w3.org/TR/trace-context/)
+
+### Grafana Stack
+- [Grafana Tempo Documentation](https://grafana.com/docs/tempo/latest/)
 - [Grafana Loki Best Practices](https://grafana.com/blog/all-things-logs-best-practices-for-logging-and-grafana-loki/)
+- [Correlate Logs and Traces in Grafana](https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/#trace-to-logs)
+
+### Structured Logging
 - [Structured Logging Best Practices (Uptrace)](https://uptrace.dev/glossary/structured-logging)
 - [JSON Logging Guide (Dash0)](https://www.dash0.com/guides/json-logging)
+- [structlog Documentation](https://www.structlog.org/)
 
 ---
 
 ## Compliance
 
-Projects created with `dev init` after 2026-01-25 MUST implement this logging standard.
+Projects created with `dev init` after 2026-02-05 MUST implement the full observability standard (logging + tracing).
+
+Projects created between 2026-01-25 and 2026-02-05 MUST implement structured logging; tracing is recommended.
 
 Existing projects SHOULD migrate when convenient.
