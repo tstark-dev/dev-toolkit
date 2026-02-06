@@ -6,19 +6,13 @@
 
 ## Command Flow
 
-1. **Verify git branch**
-   - Run `git branch --show-current` to get current branch
-   - **If NOT on a feature/* branch:**
-     - Stop immediately
-     - Inform user: "Code changes only allowed on feature/* branches. Current branch: [branch-name]"
-     - Use AskUserQuestion to ask: "What should I do?"
-       - Options: "Create new feature branch" / "Switch to existing feature branch" / "Cancel"
-     - Wait for user response
-   - **If on a feature/* branch:**
-     - Verify work fits branch scope by checking branch name against task description
-     - If unclear fit, ask user: "Does this work fit the scope of [branch-name]?"
-       - Options: "Yes, continue" / "No, need different branch"
-     - Continue only after confirmation
+1. **Ensure feature branch**
+   - Run `git branch --show-current`
+   - **If on `main` or `develop`:** Auto-create a feature branch from the first task in status.md:
+     - Slugify the task name → `feature/<slug>`
+     - Run `git checkout -b feature/<slug>`
+     - Inform user: "Created branch `feature/<slug>`"
+   - **If already on a `feature/*` branch:** Continue silently.
 
 2. **Load status**
    - Check if `.project/status.md` exists
@@ -27,55 +21,28 @@
      - **Auto mode:** auto-fetch first block from backlog (see Auto Mode section)
    - Read `.project/status.md`
    - If invalid format: tell user "status.md is invalid." and stop
-   - Identify current block and tasks with time estimates
-   - Find first incomplete task (or resume in-progress task)
+   - Identify current block and tasks
+   - Find first incomplete task
 
-3. **Create task list**
-   - Use TodoWrite to mirror status.md tasks
-   - Mark current task as `in_progress`
-
-4. **Execute tasks**
+3. **Execute tasks**
    - Work through tasks systematically
-   - **Before starting task:** Add `Started: YYYY-MM-DDTHH:MM:SS-07:00` timestamp
    - Read files before editing
    - Make changes according to task description
-   - **After completing task:** Add `Completed: YYYY-MM-DDTHH:MM:SS-07:00` timestamp
-   - **Calculate actual time:** Parse timestamps, compute delta in seconds, format appropriately:
-     - < 60 seconds: `Actual: Xs` (e.g., "11s", "45s")
-     - 60-3599 seconds: `Actual: Xm` (e.g., "5m", "45m") - round up partial minutes
-     - ≥ 3600 seconds: `Actual: Xh Ym` (e.g., "1h 15m", "2h 30m")
-   - Update status.md: check box, add timestamps, add actual time
-   - Maintain exactly ONE task as `in_progress` at a time
+   - After completing each task: check box in status.md `- [ ]` → `- [x]`
 
-5. **Update progress**
+4. **Update progress**
    - After each task completion:
-     - Check box in status.md: `- [ ]` → `- [x]`
-     - Add actual time spent
-     - Update progress count in status.md header
-     - Update "Completed" time total in header
-     - Update "Remaining" time estimate in header
-     - Calculate and update session velocity: `completed_time / estimated_time` for completed tasks
-     - **Update backlog.md:** Find matching task in "Completed Blocks" section and update with full timestamps:
-       - Format: `- [x] Task description - Est | Started: YYYY-MM-DDTHH:MM:SS-07:00 | Completed: YYYY-MM-DDTHH:MM:SS-07:00 | Actual: Xs/Xm/Xh Ym`
-       - Use same time format rules as above (seconds, minutes, or hours+minutes)
-     - Keep TodoWrite in sync with status.md
+     - Check box in status.md
+     - Update task count in header (e.g., "3 of 7 complete")
 
-6. **Block completion**
-   - When all tasks in status.md are complete
-   - Calculate final block metrics:
-     - Total actual time
-     - Block velocity: `total_estimated / total_actual`
-   - Update `.project/backlog.md` completed blocks section:
-     - All tasks already have timestamps (updated after each task completion)
-     - Add block-level summary: `**Estimated:** Xh Ym (Nmin) | **Actual:** Xh Ym (Nmin) | **Velocity:** N.NNx`
-   - **Archive completed plan:**
-     - If working from a plan in `.project/plans/`, update plan status to `completed`
-     - Move plan file to `.project/plans/archive/`
-     - Use Bash `mv` command: `mv .project/plans/plan-name.md .project/plans/archive/`
-   - **Standard mode:** Inform user: "Block complete. Velocity: X.XX. Run /backlog for next block"
-   - **Auto mode:** Check backlog for remaining blocks:
-     - If blocks remain: auto-fetch next block, continue implementation loop
-     - If no blocks remain: report overall completion with cumulative metrics
+5. **Block completion**
+   - When all tasks in status.md are complete:
+     - Update `.project/backlog.md`: move block to Completed Blocks with completion date
+     - **Archive completed plan:** If this was the final block and working from a plan in `.project/plans/`, update plan status to `completed` and move to `.project/plans/archive/`
+     - **Standard mode:** Inform user: "Block complete. Run /backlog for next block"
+     - **Auto mode:** Check backlog for remaining blocks:
+       - If blocks remain: auto-fetch next block, continue implementation loop
+       - If no blocks remain: report overall completion
 
 ---
 
@@ -86,9 +53,8 @@
 ### Branch Protection
 
 **Code changes only allowed on feature/* branches:**
-- At start of /implement: verify current branch matches `feature/*` pattern
-- If not on feature branch: stop and ask user for instructions
-- Never make code changes on main, develop, or any other branch
+- At start of /implement: verify current branch or auto-create feature branch
+- Never make code changes on main, develop, or any other non-feature branch
 
 ### Shipping Features
 
@@ -115,25 +81,6 @@
 - PRs: feature/* → develop → main
 
 **Detection:** Check `.project/project.yaml` for `type: mcp-server` to determine branch structure.
-
-### Enforcement
-
-**At /implement start:**
-1. Run `git branch --show-current`
-2. Verify branch name matches `feature/*`
-3. If not: stop, notify user, ask for instruction
-4. If yes: verify work scope fits branch name
-5. Continue only after confirmation
-
-**During implementation:**
-- Never run `git merge` commands
-- Only commit and push to current feature branch
-- All merges happen via PR on remote
-
-**When shipping:**
-- Push feature branch
-- Instruct user to create PR (or create via gh CLI if available)
-- After remote merge: fetch and fast-forward main locally
 
 ---
 
@@ -189,15 +136,15 @@ Autonomous execution through entire backlog without manual intervention.
 **Auto-fetch logic** (replaces "Run /backlog first" message):
 1. Read `.project/backlog.md`
 2. Find first block under "## Block X:" (not under "Completed Blocks")
-3. Create `.project/status.md` with block tasks and estimates
+3. Create `.project/status.md` with block tasks
 4. Move pulled block to "Completed Blocks" section (mark as in-progress)
 5. Continue to standard implementation flow
 
 **Block transition** (replaces "Run /backlog for next block" message):
-1. Complete current block (update metrics, archive plan if final block)
+1. Complete current block (update backlog, archive plan if final block)
 2. Check backlog for remaining blocks
 3. If blocks remain: auto-fetch next block, continue implementation
-4. If no blocks remain: report completion with overall metrics
+4. If no blocks remain: report completion
 
 **On blocker:**
 - Stop auto mode immediately
@@ -206,27 +153,12 @@ Autonomous execution through entire backlog without manual intervention.
 
 ---
 
-## Task Management
-
-**CRITICAL:** Use TodoWrite throughout implementation AND keep status.md in sync:
-
-1. **At start** - Create todos from status.md tasks
-2. **Before work** - Mark task as `in_progress` BEFORE starting
-3. **After completion** - Mark task as `completed` in TodoWrite AND check box in status.md
-4. **During work** - Add new tasks to both TodoWrite and status.md if needed
-
-**One task at a time:** Only ONE task should be `in_progress` at any moment.
-
-**Dual tracking:** TodoWrite (ephemeral) + status.md (persistent) must stay synchronized.
-
----
-
 ## Implementation Principles
 
 1. **Follow status.md tasks** - Don't deviate without user approval
 2. **Read before edit** - Always read files before modifying them
 3. **Test as you go** - Don't wait until the end to test
-4. **Track progress** - Keep TodoWrite AND status.md updated in real-time
+4. **Keep status.md updated** - Check boxes and update task count as you go
 5. **Ask when blocked** - Use AskUserQuestion if you hit blockers
 
 ---

@@ -38,9 +38,6 @@ Generate comprehensive project status report.
   1. [Block name] - X tasks
   2. [Block name] - X tasks
   ...
-- **Estimated:** Xh Ym
-- **Actual:** Xh Ym
-- **Velocity:** XXx
 
 ### 2. Ideas File
 [If exists: List ideas]
@@ -99,8 +96,6 @@ Generate comprehensive project status report.
 - Count total tasks (completed + outstanding)
 - Calculate completion percentage
 - List block names with task counts
-- Sum estimated vs actual time
-- Calculate average velocity
 
 ### Ideas File
 - Check if `.project/ideas.md` exists
