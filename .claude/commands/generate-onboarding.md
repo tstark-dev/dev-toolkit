@@ -1,3 +1,3 @@
 # Generate Onboarding Command
 
-See: ../../standards/commands/standalone/generate-docs.md
+See: ../../standards/commands/pointers/generate-docs.md

@@ -1,3 +1,3 @@
 # Discovery Command
 
-See: ../../standards/commands/standalone/discovery.md
+See: ../../standards/commands/pointers/discovery.md

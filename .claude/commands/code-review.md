@@ -1,3 +1,3 @@
 # Code Review Command
 
-See: ../../standards/commands/standalone/code-review.md
+See: ../../standards/commands/pointers/code-review.md

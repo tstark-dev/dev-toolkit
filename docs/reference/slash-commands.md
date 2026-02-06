@@ -367,8 +367,7 @@ Upgrade Complete
 ## File Locations
 
 **Commands:** `.claude/commands/*.md`
-- Most commands: full copies from `standards/commands/standalone/`
-- `upgrade-toolkit.md`: pointer to `~/dev-toolkit/standards/commands/pointers/` (self-updating)
+- All commands: pointers to `~/dev-toolkit/standards/commands/pointers/` (always latest)
 
 **Supporting files:**
 - Discovery: `.project/discovery.md` (active) or `.project/discoveries/` (archived)
@@ -385,8 +384,7 @@ Upgrade Complete
 
 ## Notes
 
-- Slash commands are defined in `standards/commands/standalone/` and `standards/commands/pointers/`
-- Standalone commands are full copies during `dev init` (stable, won't break when standards evolve)
-- Pointer commands (like `upgrade-toolkit`) always use latest from `~/dev-toolkit/`
-- Updates to standalone commands are opt-in via `/upgrade-toolkit`
+- Slash command specs live in `standards/commands/pointers/`
+- All commands are pointers — projects always use latest from `~/dev-toolkit/`
+- `/upgrade-toolkit` regenerates all pointers (useful after adding new commands)
 - Commands are project-agnostic and work across all project types

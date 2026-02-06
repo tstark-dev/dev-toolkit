@@ -1,3 +1,3 @@
 # Backlog Command
 
-See: ../../standards/commands/standalone/backlog.md
+See: ../../standards/commands/pointers/backlog.md

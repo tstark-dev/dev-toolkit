@@ -130,10 +130,10 @@ Agent 2: Audit workflow commands
 Task: Audit workflow commands (discovery, planning, implement, backlog) for consistency.
 
 Read these files:
-- /home/tyler/dev-toolkit/standards/commands/standalone/discovery.md
-- /home/tyler/dev-toolkit/standards/commands/standalone/planning.md
-- /home/tyler/dev-toolkit/standards/commands/standalone/implement.md
-- /home/tyler/dev-toolkit/standards/commands/standalone/backlog.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/discovery.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/planning.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/implement.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/backlog.md
 
 Check for: drift, gaps, repetition, contradictions, stale references.
 Also check: Do they reference each other correctly? Is workflow sequence clear?
@@ -145,9 +145,9 @@ Agent 3: Audit session commands
 Task: Audit session commands (startup, checkpoint, code-review) for consistency.
 
 Read these files:
-- /home/tyler/dev-toolkit/standards/commands/standalone/startup.md
-- /home/tyler/dev-toolkit/standards/commands/standalone/checkpoint.md
-- /home/tyler/dev-toolkit/standards/commands/standalone/code-review.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/startup.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/checkpoint.md
+- /home/tyler/dev-toolkit/standards/commands/pointers/code-review.md
 
 Check for: drift, gaps, repetition, contradictions, stale references.
 Write findings to: /tmp/audit-session.md

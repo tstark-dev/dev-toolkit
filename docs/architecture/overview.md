@@ -171,6 +171,6 @@ State Management:
 - Audit and migration tools for project alignment
 
 **Architecture:**
-- Commands are standalone copies (projects get full files, updates opt-in)
+- Commands are pointers to dev-toolkit specs (always latest, no copy needed)
 - Structure defined in `standards/project-structure.yaml`
 - Automated upgrade via `/upgrade-toolkit`

@@ -25,11 +25,10 @@ Every run gets the latest commands. Git is your safety net - use `git diff` to r
 
 ### Command Model
 
-Projects get **standalone copies** of command files in `.claude/commands/`. This ensures:
-- Projects don't break when standards evolve
-- Updates are opt-in via `/upgrade-toolkit`
-
-Exception: `upgrade-toolkit.md` itself is a pointer (always runs latest version).
+Projects get **pointer files** in `.claude/commands/` that reference specs in `~/dev-toolkit/standards/commands/pointers/`. This ensures:
+- Spec changes are instantly live in all projects
+- No need to run `/upgrade-toolkit` just to pick up spec edits
+- `/upgrade-toolkit` regenerates pointers (useful when new commands are added)
 
 ### Directory Structure
 
@@ -77,18 +76,19 @@ mkdir -p .project/{plans,sessions,reviews,discoveries,ideas}
 mkdir -p .claude/{commands,hooks,templates}
 ```
 
-### 2. Copy Command Files
+### 2. Generate Command Pointers
 
 ```bash
-# Copy standalone commands
-cp ~/dev-toolkit/standards/commands/standalone/*.md .claude/commands/
+# Generate pointer files for all commands
+for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
+  cmd_name=$(basename "$cmd")
+  cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
+  cat > .claude/commands/$cmd_name << EOF
+# $cmd_title
 
-# Create pointer for upgrade-toolkit
-cat > .claude/commands/upgrade-toolkit.md << 'EOF'
-# Upgrade Toolkit
-
-See: ~/dev-toolkit/standards/commands/pointers/upgrade-toolkit.md
+See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF
+done
 ```
 
 ### 3. Update project.yaml
