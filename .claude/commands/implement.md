@@ -1,3 +1,3 @@
-# Implement Command
+# Implement
 
-See: ../../standards/commands/pointers/implement.md
+See: ~/dev-toolkit/standards/commands/pointers/implement.md

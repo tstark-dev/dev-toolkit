@@ -1,3 +1,3 @@
-# Ideas Command
+# Ideas
 
-See: ../../standards/commands/pointers/ideas.md
+See: ~/dev-toolkit/standards/commands/pointers/ideas.md

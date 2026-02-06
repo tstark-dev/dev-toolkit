@@ -196,7 +196,7 @@ fi
 ### 5. Check & Fix Templates
 
 Check `.claude/templates/review-checklist.md`:
-- Missing → Copy from `~/dev-toolkit/docs/reference/code-review-checklist.md`
+- Missing → Copy from `~/dev-toolkit/standards/templates/review-checklist.md`
 - Outdated → Update to current version
 
 ### 6. Check & Fix Schema
@@ -251,7 +251,7 @@ Upgrade Complete
   ├─────────────┼────────┤
   │ Schema      │ OK     │
   ├─────────────┼────────┤
-  │ Commands    │ 12     │
+  │ Commands    │ N      │
   └─────────────┴────────┘
 
 Changes:
@@ -260,7 +260,7 @@ Changes:
   ✓ Archived status.yaml to sessions/
   ✓ Added .project/status.md to .gitignore
   ✓ Updated review-checklist.md
-  ✓ Refreshed 12 commands
+  ✓ Refreshed N commands
 ```
 
 If nothing changed:
@@ -270,7 +270,7 @@ Upgrade Complete
   Project: <name>
   Schema: 1.0 (current)
 
-  All checks passed. Commands refreshed (12 files).
+  All checks passed. Commands refreshed (N files).
 ```
 
 ---
@@ -287,7 +287,7 @@ mkdir -p .project/{plans,sessions,reviews,discoveries,ideas}
 mkdir -p .claude/{commands,hooks,templates}
 
 # Templates
-cp ~/dev-toolkit/docs/reference/code-review-checklist.md .claude/templates/review-checklist.md
+cp ~/dev-toolkit/standards/templates/review-checklist.md .claude/templates/review-checklist.md
 
 # Project files
 cp ~/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
@@ -354,7 +354,7 @@ Legacy Upgrade Complete
     ✓ .project/ structure (5 directories)
     ✓ .claude/ structure (3 directories)
     ✓ project.yaml, session.yaml
-    ✓ 12 command files
+    ✓ N command files
 
   Migrated:
     ✓ ARCHITECTURE.md → .project/discoveries/...

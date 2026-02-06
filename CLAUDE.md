@@ -15,8 +15,7 @@ Dev-toolkit provides project lifecycle and deployment tools for Claude Code work
 ├── .project/                     # Toolkit's own project state
 ├── bin/                          # Stable CLI tools (the contracts)
 ├── templates/                    # Project scaffolding
-├── standards/                    # Command specs & contracts
-├── docs/                         # Documentation
+├── standards/                    # Command specs, schemas, templates
 ├── registry/                     # Global deployment state
 ├── CLAUDE.md                     # This file
 └── README.md
@@ -47,7 +46,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/checkpoint` - Archive conversation and create summary
 - `/code-review` - Comprehensive code review
 - `/project-status` - Generate comprehensive project status report
-- `/generate-onboarding` - Create CLAUDE_START_HERE.md context document
+- `/generate-docs` - Generate documentation (wiki, overview, codebase)
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 - `/ideas` - Capture, list, and promote ideas
 
@@ -135,6 +134,9 @@ deployment:
 
 ## References
 
-- [Architecture Overview](docs/architecture/overview.md)
-- [Stable Interfaces](docs/architecture/stable-interfaces.md)
-- [CLI Reference](docs/reference/cli-commands.md)
+- Command specs: `standards/commands/pointers/`
+- Docker/infra: `standards/docker.md`
+- Logging: `standards/logging.md`
+- Project structure: `standards/project-structure.yaml`
+- Schemas: `standards/schemas/`
+- Templates: `standards/templates/`

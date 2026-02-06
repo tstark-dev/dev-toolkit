@@ -38,9 +38,9 @@ deploy prod
 
 ## Documentation
 
-- [Getting Started](docs/wiki/getting-started.md)
-- [CLI Reference](docs/reference/cli-commands.md)
-- [Architecture](docs/architecture/overview.md)
+- Standards and specs: `standards/`
+- Command definitions: `standards/commands/pointers/`
+- Project structure schema: `standards/project-structure.yaml`
 
 ## Status
 
