@@ -1,3 +1,3 @@
 # Planning Command
 
-See: ../../standards/commands/standalone/planning.md
+See: ../../standards/commands/pointers/planning.md

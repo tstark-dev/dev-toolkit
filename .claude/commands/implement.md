@@ -1,3 +1,3 @@
 # Implement Command
 
-See: ../../standards/commands/standalone/implement.md
+See: ../../standards/commands/pointers/implement.md

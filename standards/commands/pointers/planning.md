@@ -20,11 +20,13 @@
    - Ask clarifying questions if needed
    - Identify the scope and requirements
 
-2. **Explore the codebase**
-   - Use Glob to find relevant files
-   - Use Grep to search for related code
-   - Use Read to understand existing patterns
-   - Identify files that will need changes
+2. **Explore the codebase (conditionally)**
+   - **If a discovery doc exists:** The discovery doc IS the complete spec. Do NOT explore code outside this project's directory. Do NOT read parent project source files, old implementations, or referenced standards docs. All patterns, contracts, and architectural decisions are already inlined in the discovery doc. Only explore files within the current project directory to understand what already exists here.
+   - **If no discovery doc exists:** Explore freely to understand the codebase:
+     - Use Glob to find relevant files
+     - Use Grep to search for related code
+     - Use Read to understand existing patterns
+     - Identify files that will need changes
 
 3. **Create the plan**
    - Write to `.project/plans/<date>-<slug>.md`

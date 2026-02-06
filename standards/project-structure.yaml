@@ -30,16 +30,10 @@ files:
 # Destination: .claude/commands/*.md
 # Note: Commands are always refreshed during upgrade
 commands:
-  # Full copies - stable, project-local
-  standalone:
-    source: standards/commands/standalone
-    destination: .claude/commands
-
-  # Pointers - always use latest from dev-toolkit
-  pointers:
-    source: standards/commands/pointers
-    destination: .claude/commands
-    # These become 3-line pointer files pointing to source
+  # All commands are pointers to dev-toolkit standards
+  source: standards/commands/pointers
+  destination: .claude/commands
+  # Generated as 3-line pointer files by dev init and upgrade-toolkit
 
 # Template files (pointers in seed template, point to dev-toolkit sources)
 templates:

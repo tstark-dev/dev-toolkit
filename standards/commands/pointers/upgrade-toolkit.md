@@ -8,7 +8,7 @@
 
 1. **Scan** - Check project structure (dirs, files, templates, schema)
 2. **Fix** - Create missing dirs, copy missing files, update templates/schema
-3. **Refresh** - Delete all commands, copy fresh from standards, create pointer for upgrade-toolkit
+3. **Refresh** - Delete all commands, regenerate as pointers to dev-toolkit standards
 
 ---
 
@@ -213,26 +213,18 @@ fi
 
 ### 7. Refresh Commands
 
-**Always performed.** Commands are refreshed on every upgrade.
+**Always performed.** Commands are refreshed on every upgrade. All commands are pointers.
 
 ```bash
-# Delete existing commands (except pointers)
-for cmd in .claude/commands/*.md; do
-  if [[ ! -f "$cmd" ]]; then continue; fi
-  # Skip pointer files (they contain "See: ~/dev-toolkit/standards/commands/pointers/")
-  if ! grep -q "See: ~/dev-toolkit/standards/commands/pointers/" "$cmd" 2>/dev/null; then
-    rm -f "$cmd"
-  fi
-done
+# Delete all command .md files (will be regenerated as pointers)
+rm -f .claude/commands/*.md
 
-# Copy standalone commands (full copies)
-cp ~/dev-toolkit/standards/commands/standalone/*.md .claude/commands/
-
-# Create/update pointers for pointer commands
+# Generate pointer files for all commands
 for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
   cmd_name=$(basename "$cmd")
+  cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
   cat > .claude/commands/$cmd_name << EOF
-# $(basename "$cmd" .md | sed 's/-/ /g')
+# $cmd_title
 
 See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF
@@ -308,17 +300,15 @@ cp ~/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
 cp ~/dev-toolkit/templates/seed/.gitignore ./.gitignore
 ```
 
-### 3. Copy Commands
+### 3. Generate Command Pointers
 
 ```bash
-# Copy standalone commands (full copies)
-cp ~/dev-toolkit/standards/commands/standalone/*.md .claude/commands/
-
-# Create pointers for pointer commands
+# Generate pointer files for all commands
 for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
   cmd_name=$(basename "$cmd")
+  cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
   cat > .claude/commands/$cmd_name << EOF
-# $(basename "$cmd" .md | sed 's/-/ /g')
+# $cmd_title
 
 See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF

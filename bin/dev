@@ -113,9 +113,8 @@ substitute_placeholders() {
 #   - templates/seed/                         # Template copied by init
 #   - standards/schemas/project.yaml          # Copied to .project/project.yaml
 #   - standards/schemas/session.yaml          # Copied to .project/session.yaml
-#   - standards/commands/standalone/          # Copied to .claude/commands/
+#   - standards/commands/pointers/            # Pointer sources for .claude/commands/
 #   - standards/project-structure.yaml        # Defines valid project structure
-#   - standards/commands/pointers/upgrade-toolkit.md  # Must produce same end state
 # ============================================================
 cmd_init() {
     check_dependencies
@@ -149,9 +148,17 @@ cmd_init() {
     mkdir -p "$project_path"
     cp -r "$TEMPLATES_DIR/seed/." "$project_path/" || { log_error "Seed template missing: $TEMPLATES_DIR/seed/"; exit 1; }
 
-    # Copy standalone commands
-    cp "$TOOLKIT_DIR/standards/commands/standalone"/*.md "$project_path/.claude/commands/"
-    log_success "Copied commands from standards"
+    # Generate pointer files for all commands
+    for cmd in "$TOOLKIT_DIR/standards/commands/pointers"/*.md; do
+        cmd_name=$(basename "$cmd")
+        cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
+        cat > "$project_path/.claude/commands/$cmd_name" << EOF
+# $cmd_title
+
+See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
+EOF
+    done
+    log_success "Created command pointers from standards"
 
     # Make hooks executable
     [[ -d "$project_path/.claude/hooks" ]] && chmod +x "$project_path/.claude/hooks/"* 2>/dev/null || true
