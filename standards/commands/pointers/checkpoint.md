@@ -31,7 +31,7 @@ Create a timestamped markdown file in `.project/sessions/` with a concise summar
 - Decision 2 and why
 
 ## What Was Accomplished
-- Completed item 1 (include time/velocity if from status.md)
+- Completed item 1
 - Completed item 2
 
 ## What Didn't Work
@@ -40,7 +40,7 @@ Create a timestamped markdown file in `.project/sessions/` with a concise summar
 [Include dead ends, abandoned approaches, unexpected errors. This is expensive context to re-derive.]
 
 ## Current State
-[Where we are now - reference status.md if it exists, include velocity metrics if available]
+[Where we are now - reference status.md if it exists]
 
 ## State Snapshot
 - **Branch:** `<current git branch>`
