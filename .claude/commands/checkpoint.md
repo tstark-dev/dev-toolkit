@@ -1,3 +1,3 @@
-# Checkpoint Command
+# Checkpoint
 
-See: ../../standards/commands/pointers/checkpoint.md
+See: ~/dev-toolkit/standards/commands/pointers/checkpoint.md

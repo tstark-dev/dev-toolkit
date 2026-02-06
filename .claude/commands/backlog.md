@@ -1,3 +1,3 @@
-# Backlog Command
+# Backlog
 
-See: ../../standards/commands/pointers/backlog.md
+See: ~/dev-toolkit/standards/commands/pointers/backlog.md

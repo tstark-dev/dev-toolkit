@@ -70,7 +70,6 @@ Analyze all available project documentation:
 - `README.md` - Project overview
 - `.project/discovery.md` - Project purpose, requirements, decisions
 - `.project/plans/` - Implementation details
-- `.project/CLAUDE_START_HERE.md` - Comprehensive project context (if exists)
 - `docs/` directory - Any existing documentation
 - Project-specific docs (API.md, ARCHITECTURE.md, etc.)
 
@@ -744,7 +743,7 @@ Developer cheatsheet. Debug endpoints, CLI flags, environment variables for dev 
 User: /generate-docs wiki
 
 Claude:
-1. Reads README.md, .project/discovery.md, .project/CLAUDE_START_HERE.md
+1. Reads README.md, .project/discovery.md, docs/
 2. Analyzes project type: MCP server
 3. Evaluates which pages apply:
    - Overview.md ✓ (core project info available)

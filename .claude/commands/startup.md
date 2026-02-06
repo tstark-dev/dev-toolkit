@@ -1,3 +1,3 @@
-# Startup Command
+# Startup
 
-See: ../../standards/commands/pointers/startup.md
+See: ~/dev-toolkit/standards/commands/pointers/startup.md

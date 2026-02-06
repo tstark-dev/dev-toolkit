@@ -8,7 +8,7 @@ Generate comprehensive project status report.
 2. Read most recent completed discovery (`.project/discoveries/*.md`)
 3. Identify related plan file (`.project/plans/*.md`)
 4. Read backlog (`.project/backlog.md`) and calculate completion
-5. Check for ideas file (`.project/ideas.md`)
+5. Check for ideas (`.project/ideas/*.md`)
 6. Check deployment status (limited to current project only)
 7. Determine recommended next step
 
@@ -39,9 +39,9 @@ Generate comprehensive project status report.
   2. [Block name] - X tasks
   ...
 
-### 2. Ideas File
-[If exists: List ideas]
-[If not exists: State "No ideas file exists."]
+### 2. Ideas
+[If ideas exist: List ideas]
+[If no ideas: State "No ideas captured."]
 
 [If backlog 100% complete and no ideas:]
 **Currently nothing to do with the project** - all planned work is complete.
@@ -97,11 +97,11 @@ Generate comprehensive project status report.
 - Calculate completion percentage
 - List block names with task counts
 
-### Ideas File
-- Check if `.project/ideas.md` exists
-- If yes: List all ideas (bullet points)
-- If no: State "No ideas file exists"
-- If backlog is 100% complete AND no ideas file: State "Currently nothing to do with the project"
+### Ideas
+- Check if `.project/ideas/` exists and contains `.md` files
+- If yes: List all ideas (bullet points — title and date from each file)
+- If no: State "No ideas captured"
+- If backlog is 100% complete AND no ideas: State "Currently nothing to do with the project"
 
 ### Deployment Status
 - **For dev-toolkit projects:** Check service registry (`registry/services.json`)

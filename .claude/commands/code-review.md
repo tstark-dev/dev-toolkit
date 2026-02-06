@@ -1,3 +1,3 @@
-# Code Review Command
+# Code Review
 
-See: ../../standards/commands/pointers/code-review.md
+See: ~/dev-toolkit/standards/commands/pointers/code-review.md

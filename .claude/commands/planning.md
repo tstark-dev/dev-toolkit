@@ -1,3 +1,3 @@
-# Planning Command
+# Planning
 
-See: ../../standards/commands/pointers/planning.md
+See: ~/dev-toolkit/standards/commands/pointers/planning.md

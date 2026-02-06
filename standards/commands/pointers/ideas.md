@@ -5,7 +5,7 @@ Capture, list, and promote ideas across projects.
 ## Usage
 
 ```bash
-/ideas                    # Show help
+/ideas                    # List ideas (default)
 /ideas capture            # Capture new idea (asks for project)
 /ideas capture --project <name>  # Capture idea for specific project
 /ideas list               # List ideas in current project
