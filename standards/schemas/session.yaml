@@ -2,6 +2,14 @@
 # Source of truth for .project/session.yaml format
 # Used by: bin/dev init
 #
+# Writers:
+#   /checkpoint — populates ALL fields at session end
+#   /planning   — may update mode, focus.plan_ref
+#   /implement  — may update mode, focus.task, focus.files
+#
+# Readers:
+#   /startup    — reads ALL fields to build session resume
+#
 # Placeholders (replaced by bin/dev init):
 #   {{TIMESTAMP}} - ISO 8601 timestamp
 

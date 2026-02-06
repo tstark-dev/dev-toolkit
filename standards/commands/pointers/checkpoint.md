@@ -34,8 +34,20 @@ Create a timestamped markdown file in `.project/sessions/` with a concise summar
 - Completed item 1 (include time/velocity if from status.md)
 - Completed item 2
 
+## What Didn't Work
+- Approach attempted, why it failed, what replaced it
+- Error hit, root cause, workaround (if any)
+[Include dead ends, abandoned approaches, unexpected errors. This is expensive context to re-derive.]
+
 ## Current State
 [Where we are now - reference status.md if it exists, include velocity metrics if available]
+
+## State Snapshot
+- **Branch:** `<current git branch>`
+- **Working tree:** clean | dirty (<list uncommitted files if dirty>)
+- **Active files:** <3-8 files most worked on this session>
+- **Active plan:** <path to plan file, or "none">
+- **Blockers:** <list, or "none">
 
 ## Next Steps
 [What to do next - e.g., continue with status.md, run /backlog, etc.]
@@ -67,18 +79,46 @@ Generate a 2-sentence recap of the last topic discussed in this session:
 
 ### 4. Update session.yaml
 
-Update `.project/session.yaml` with the recap:
-- Add or update the `last_topic` field at the top level
-- Set value to the 2-sentence recap from step 3
-- Update `last_updated` timestamp
-- Update `update_source` to "checkpoint"
+Update `.project/session.yaml` with ALL fields populated from session context:
 
-**Example:**
 ```yaml
 last_updated: "2026-01-26T15:30:00-07:00"
 update_source: "checkpoint"
 last_topic: "We discussed X. I did Y."
+mode: idle
+focus:
+  task: "What was being actively worked on, or empty string"
+  plan_ref: "Path to active plan file, or empty string"
+  files:
+    - "src/file1.py"
+    - "src/file2.py"
+decisions:
+  - "Used structlog over stdlib logging — structured JSON output needed for OTel"
+  - "Kept processors in monorepo — shared types make separate repos painful"
+blockers:
+  - "Waiting on HA API token refresh — need to check with admin"
+next:
+  - "Wire up timer processor to intent router"
+  - "Add integration tests for ha_command query flow"
+  - "Review PR #14 feedback"
+notes: |
+  vLLM sometimes returns empty completions on first request after cold start.
+  Workaround: retry once with 500ms delay. Not worth fixing upstream.
 ```
+
+**Rules:**
+- Populate EVERY field. Use `""` for empty strings, `[]` for empty lists — never omit a field.
+- `last_topic` — 2-sentence recap from step 3
+- `last_updated` / `update_source` — current timestamp + "checkpoint"
+- `mode` — always set to `idle` (session is ending)
+- `focus.task` — what was being actively worked on (or `""`)
+- `focus.plan_ref` — path to active plan file (or `""`)
+- `focus.files` — 3-8 files most actively worked on this session (or `[]`)
+- `decisions[]` — flat string list in "Decision — reasoning" format
+- `blockers[]` — flat string list of anything blocking progress (or `[]`)
+- `next[]` — 2-5 concrete next actions, priority ordered
+- `notes` — freeform: things that didn't work, gotchas, workarounds, environment quirks (or `""`)
+- Carry forward unresolved decisions/blockers from previous session.yaml if they still apply
 
 ### 5. Update Pointer File
 
@@ -97,18 +137,19 @@ Replace `YYYY-MM-DD_HHMMSS.md` with the actual archive filename created in step 
 After all checkpoint files are written, display this banner:
 
 ```
-╔══════════════════════════════════════════════════════════════╗
-║                    CHECKPOINT COMPLETE                       ║
-╠══════════════════════════════════════════════════════════════╣
-║  Session archived to: .project/checkpoints/[filename]        ║
-║                                                              ║
-║  It is now safe to:                                          ║
-║    1. Run /clear then /startup to continue with fresh context║
-║    2. Close this session                                     ║
-╚══════════════════════════════════════════════════════════════╝
++--------------------------------------------------------------+
+|                    CHECKPOINT COMPLETE                        |
++--------------------------------------------------------------+
+|  Session archived to: .project/sessions/[filename]           |
+|  Session state saved to: .project/session.yaml               |
+|                                                              |
+|  It is now safe to:                                          |
+|    1. Run /clear then /startup to continue with fresh context|
+|    2. Close this session                                     |
++--------------------------------------------------------------+
 ```
 
-Replace `[filename]` with the actual checkpoint filename created.
+Replace `[filename]` with the actual session archive filename created.
 
 **Important:** Show ONLY the banner. Do not add additional explanatory text before or after the banner.
 
