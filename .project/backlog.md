@@ -1,20 +1,44 @@
-# Implementation Backlog: Ideas Command
+# Implementation Backlog: Session Continuity v2
 
-**Plan:** `.project/plans/2026-01-24-ideas-command.md`
-**Created:** 2026-01-24
+**Plan:** `.project/plans/session-continuity-v2.md`
+**Created:** 2026-02-15
+
+---
+
+## Block 1: Kill session.yaml + Slim project.yaml (Changes B, C)
+
+Remove session.yaml from the system. Slim project.yaml schema to identity-only.
+
+- [ ] Task 1.1: Delete `standards/schemas/session.yaml`
+- [ ] Task 1.2: Update `standards/schemas/project.yaml` — remove deployment section, bump to schema_version 2.0, keep only identity fields (name, type, service_name, created)
+- [ ] Task 1.3: Update `bin/dev` — remove session.yaml creation from `cmd_init`, make deployment section optional in `cmd_deploy` with graceful error
+- [ ] Task 1.4: Update `standards/project-structure.yaml` — remove session.yaml from required files, update directory structure to new layout
+- [ ] Task 1.5: Update `templates/seed/.gitignore` — remove `.project/session.yaml` entry, add `.project/archive/sessions/`, `.project/archive/contexts/`, `.project/status.md`
+- [ ] Task 1.6: Update `templates/seed/CLAUDE.md` — update Session Files section to reflect new `.project/` layout
+
+## ~~Block 2: Reorganize .project/ structure + Update startup~~ — Complete
+
+**Completed:** 2026-02-15
+
+## ~~Block 3: Update checkpoint + Context tapes~~ — Complete
+
+**Completed:** 2026-02-15
+
+## ~~Block 4: Rewrite checkpoint hook~~ — Complete
+
+**Completed:** 2026-02-15
 
 ---
 
 ## Completed Blocks
 
-### Block 1: Ideas Command Implementation - Complete
+### Block 1: Kill session.yaml + Slim project.yaml - Complete
 
-**Estimated:** 2h 30m (150min) | **Actual:** 0h 10m (10min) | **Velocity:** 15.00x
-**Pulled:** 2026-01-24 | **Completed:** 2026-01-24
+**Completed:** 2026-02-15
 
-- [x] Task 1.1: Create `standards/commands/ideas.md` - **Est: 1h 30m** | Actual: 3m | Started: 2026-01-24T11:05:00-07:00 | Completed: 2026-01-24T11:08:00-07:00
-- [x] Task 1.2: Create `.claude/commands/ideas.md` - **Est: 5m** | Actual: 1m | Started: 2026-01-24T11:08:00-07:00 | Completed: 2026-01-24T11:09:00-07:00
-- [x] Task 1.3: Create `templates/seed/.project/ideas/.gitkeep` - **Est: 5m** | Actual: 1m | Started: 2026-01-24T11:09:00-07:00 | Completed: 2026-01-24T11:10:00-07:00
-- [x] Task 1.4: Update `standards/project-structure.yaml` - **Est: 5m** | Actual: 1m | Started: 2026-01-24T11:10:00-07:00 | Completed: 2026-01-24T11:11:00-07:00
-- [x] Task 1.5: Update `CLAUDE.md` - **Est: 5m** | Actual: 1m | Started: 2026-01-24T11:11:00-07:00 | Completed: 2026-01-24T11:12:00-07:00
-- [x] Task 1.6: Test command - **Est: 20m** | Actual: 3m | Started: 2026-01-24T11:12:00-07:00 | Completed: 2026-01-24T11:15:00-07:00
+- [x] Task 1.1: Delete `standards/schemas/session.yaml`
+- [x] Task 1.2: Update `standards/schemas/project.yaml`
+- [x] Task 1.3: Update `bin/dev`
+- [x] Task 1.4: Update `standards/project-structure.yaml`
+- [x] Task 1.5: Update `templates/seed/.gitignore`
+- [x] Task 1.6: Update `templates/seed/CLAUDE.md`

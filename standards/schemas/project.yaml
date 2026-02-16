@@ -7,21 +7,24 @@
 #   {{SERVICE_NAME}} - package/service name
 #   {{DATE}} - creation date (YYYY-MM-DD)
 
-schema_version: "1.0"
+schema_version: "2.0"
 type: pending
 name: "{{NAME}}"
 service_name: "{{SERVICE_NAME}}"
 created: "{{DATE}}"
 
-# Deployment config (set during /planning)
-deployment:
-  protocol: null
-  internal_port: 9000  # Container internal port (default: 9000)
-  dev:
-    machine: null
-    port: null
-    traefik_hostname: null
-  prod:
-    machine: null
-    port: null
-    traefik_hostname: null
+# Deployment config is optional. Projects using bin/dev deploy
+# can add this section manually or during /planning.
+# Projects with custom deploy.sh scripts don't need it.
+#
+# deployment:
+#   protocol: http
+#   internal_port: 9000
+#   dev:
+#     machine: null
+#     port: null
+#     traefik_hostname: null
+#   prod:
+#     machine: null
+#     port: null
+#     traefik_hostname: null

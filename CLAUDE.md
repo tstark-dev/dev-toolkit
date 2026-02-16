@@ -29,7 +29,7 @@ When working on dev-toolkit features:
 
 1. Use `/planning` to create implementation plans in `.project/plans/`
 2. Use `/implement` to build features
-3. Update `.project/session.yaml` as you work
+3. Use `/checkpoint` to archive session state
 4. No deployment - toolkit doesn't deploy, it enables deployment
 
 ---
@@ -43,7 +43,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/planning` - Create implementation plans
 - `/implement` - Build features following the plan
 - `/backlog` - Fetch next task block or check status
-- `/checkpoint` - Archive conversation and create summary
+- `/checkpoint` - Archive conversation, create context tape, sync memory
 - `/code-review` - Comprehensive code review
 - `/project-status` - Generate comprehensive project status report
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)
@@ -70,18 +70,22 @@ dev cleanup <name>        # Remove all artifacts
 ```
 my-project/
 ├── .project/
-│   ├── plans/            # Implementation plans
-│   ├── sessions/         # Session handoffs
-│   ├── reviews/          # Code review reports
-│   ├── discoveries/      # Archived discovery docs
-│   ├── ideas/            # Captured ideas
-│   └── project.yaml      # Project metadata
+│   ├── project.yaml      # Project identity (slim)
+│   ├── status.md          # Current work in progress
+│   ├── backlog.md         # Remaining work queue
+│   ├── plans/             # Active implementation plans
+│   └── archive/           # Historical records
+│       ├── sessions/      # Slim session summaries
+│       ├── contexts/      # Full context tapes
+│       ├── plans/         # Completed plans
+│       ├── discoveries/   # Archived discoveries
+│       ├── reviews/       # Code review reports
+│       ├── audits/        # Audit reports
+│       └── ideas/         # Captured ideas
 ├── .claude/
 │   ├── commands/         # Pointer files to standards
 │   ├── hooks/            # Claude hooks
 │   └── templates/        # Review checklist, etc.
-├── docker-compose.dev.yml
-├── docker-compose.prod.yml
 ├── CLAUDE.md
 └── README.md
 ```
@@ -89,20 +93,13 @@ my-project/
 ### project.yaml Schema
 
 ```yaml
+schema_version: "2.0"
 type: <project-type>
 name: <project-name>
 service_name: <service-name>
 created: <date>
 
-deployment:
-  protocol: http | grpc
-  traefik_hostname: <hostname>
-  dev:
-    machine: machine_12
-    port: <port>
-  prod:
-    machine: machine_11 | machine_12
-    port: <port>
+# deployment: section is optional — only needed for bin/dev deploy
 ```
 
 ---

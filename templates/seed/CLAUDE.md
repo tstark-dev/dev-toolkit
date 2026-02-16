@@ -20,12 +20,10 @@
 2. `/planning` - Create concrete implementation plan
 3. `/implement` - Execute the plan
 
-## Session Files
-- `.project/discovery.md` - Active discovery conversation
-- `.project/discoveries/` - Archived discovery documents
-- `.project/project.yaml` - Project metadata
-- `.project/plans/` - Implementation plans
-- `.project/sessions/` - Conversation archives and summaries
-- `.project/reviews/` - Code review reports
+## Project Files
+- `.project/project.yaml` - Project identity metadata
 - `.project/status.md` - Current work in progress (created by /backlog)
 - `.project/backlog.md` - Remaining work queue (created by /planning)
+- `.project/plans/` - Active implementation plans
+- `.project/discovery.md` - Active discovery conversation
+- `.project/archive/` - Historical records (sessions, contexts, discoveries, reviews, plans)

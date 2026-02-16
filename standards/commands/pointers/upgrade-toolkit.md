@@ -32,16 +32,23 @@
 
 **Required directories:** (from `~/dev-toolkit/standards/project-structure.yaml`)
 - `.project/plans`
-- `.project/sessions`
-- `.project/reviews`
-- `.project/discoveries`
-- `.project/ideas`
+- `.project/archive/sessions`
+- `.project/archive/contexts`
+- `.project/archive/plans`
+- `.project/archive/discoveries`
+- `.project/archive/reviews`
+- `.project/archive/audits`
+- `.project/archive/ideas`
 - `.claude/commands`
 - `.claude/hooks`
 - `.claude/templates`
 
 **Deprecated directories:**
 - `.project/checkpoints`
+- `.project/sessions` (moved to `.project/archive/sessions`)
+- `.project/discoveries` (moved to `.project/archive/discoveries`)
+- `.project/reviews` (moved to `.project/archive/reviews`)
+- `.project/ideas` (moved to `.project/archive/ideas`)
 
 ```bash
 # Create missing
@@ -49,122 +56,73 @@ for dir in <required>; do
   [[ ! -d "$dir" ]] && mkdir -p "$dir" && echo "✓ Created $dir"
 done
 
-# Handle deprecated
-for dir in <deprecated>; do
-  if [[ -d "$dir" ]]; then
-    if [[ -z "$(ls -A $dir)" ]]; then
-      rmdir "$dir" && echo "✓ Removed empty $dir"
-    else
-      echo "⚠ $dir has contents - review manually"
+# Handle deprecated — migrate contents if non-empty
+for old_dir in sessions discoveries reviews ideas; do
+  if [[ -d ".project/$old_dir" ]]; then
+    if [[ -n "$(ls -A .project/$old_dir 2>/dev/null)" ]]; then
+      mv .project/$old_dir/*.md .project/archive/$old_dir/ 2>/dev/null || true
+      echo "✓ Migrated .project/$old_dir/ → .project/archive/$old_dir/"
     fi
+    rmdir ".project/$old_dir" 2>/dev/null && echo "✓ Removed empty .project/$old_dir" || echo "⚠ .project/$old_dir has remaining contents - review manually"
   fi
 done
+
+# Handle checkpoints (very old)
+if [[ -d ".project/checkpoints" ]]; then
+  if [[ -z "$(ls -A .project/checkpoints)" ]]; then
+    rmdir ".project/checkpoints" && echo "✓ Removed empty .project/checkpoints"
+  else
+    echo "⚠ .project/checkpoints has contents - review manually"
+  fi
+fi
 ```
 
 ### 3. Check & Fix Files
 
 **Required files:**
 - `.project/project.yaml`
-- `.project/session.yaml`
 - `CLAUDE.md`
 - `README.md`
 - `.gitignore`
 
-For missing files, copy from templates and substitute placeholders.
+**Removed files:**
+- `.project/session.yaml` — delete if present (knowledge lives in session summaries and memory files now)
+- `.project/sessions/latest-summary.md` — delete if present (startup sorts archive/sessions/ by filename)
+
+For missing required files, copy from templates and substitute placeholders.
 
 ### 4. Migrate Legacy Session Files
 
 **Detect old session format:**
 
-Check if `.project/session.yaml` exists and contains old schema indicators:
-- Has `status:` field (old format tracks status here)
-- Has `phase:` field
-- Missing `mode:` field (new format requirement)
+Check if `.project/session.yaml` exists — it is now deprecated and should be removed.
+
+```bash
+if [[ -f .project/session.yaml ]]; then
+  # Preserve any useful state before deletion
+  if grep -q 'blockers:' .project/session.yaml; then
+    echo "⚠ session.yaml has blockers — review before removing"
+    cat .project/session.yaml
+  fi
+  rm .project/session.yaml
+  echo "✓ Removed deprecated session.yaml"
+fi
+
+# Remove latest-summary.md pointer if present
+rm -f .project/sessions/latest-summary.md 2>/dev/null
+rm -f .project/archive/sessions/latest-summary.md 2>/dev/null
+```
 
 Check if `.project/status.yaml` exists (old separate status tracking).
 
-**Migration strategy:**
-
-Use Python to safely migrate YAML data:
-
 ```bash
-# Check if migration needed
-if [[ -f .project/session.yaml ]]; then
-  if grep -q '^\s*status:' .project/session.yaml || \
-     grep -q '^\s*phase:' .project/session.yaml || \
-     ! grep -q '^\s*mode:' .project/session.yaml; then
-
-    # Run Python migration script
-    python3 << 'PYPYTHON'
-import yaml
-from datetime import datetime, timezone
-from pathlib import Path
-
-timestamp = datetime.now().strftime("%Y-%m-%d-%H%M")
-timestamp_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S%z")
-
-# Backup old session.yaml
-old_session = Path(".project/session.yaml")
-backup_path = Path(f".project/sessions/legacy-session-{timestamp}.yaml")
-backup_path.write_text(old_session.read_text())
-print(f"✓ Backed up old session.yaml to sessions/legacy-session-{timestamp}.yaml")
-
-# Load old session data
-with old_session.open() as f:
-    old_data = yaml.safe_load(f)
-
-# Load new session template
-template_path = Path.home() / "dev-toolkit/standards/schemas/session.yaml"
-with template_path.open() as f:
-    new_data = yaml.safe_load(f)
-
-# Migrate preserved fields
-if old_data.get("decisions"):
-    new_data["decisions"] = old_data["decisions"]
-if old_data.get("blockers"):
-    new_data["blockers"] = old_data["blockers"]
-if old_data.get("next"):
-    new_data["next"] = old_data["next"]
-if old_data.get("notes"):
-    new_data["notes"] = old_data["notes"]
-
-# Set timestamps
-new_data["started"] = timestamp_iso
-new_data["last_updated"] = timestamp_iso
-new_data["update_source"] = "migration"
-
-# Write new session.yaml
-with old_session.open("w") as f:
-    yaml.dump(new_data, f, default_flow_style=False, sort_keys=False)
-
-print("✓ Migrated session.yaml to new schema")
-PYPYTHON
-  fi
-fi
-
-# Handle old status.yaml
 if [[ -f .project/status.yaml ]]; then
   timestamp=$(date +%Y-%m-%d-%H%M)
-  mv .project/status.yaml .project/sessions/legacy-status-${timestamp}.yaml
-  echo "✓ Archived old status.yaml to sessions/legacy-status-${timestamp}.yaml"
+  mv .project/status.yaml .project/archive/sessions/legacy-status-${timestamp}.yaml
+  echo "✓ Archived old status.yaml to archive/sessions/"
   echo "  Note: status.yaml is deprecated - use /backlog to create status.md"
 fi
 ```
-
-**What gets preserved:**
-- `decisions[]` - Historical decisions carry forward
-- `blockers[]` - Active blockers carry forward
-- `next[]` - Next steps carry forward
-- `notes` - Context carries forward
-
-**What gets reset:**
-- `mode` → `idle` (new session starts fresh)
-- `focus` → empty (no active task)
-- `started/last_updated` → current timestamp
-
-**Old status.yaml:**
-- Archived to `.project/sessions/legacy-status-YYYY-MM-DD-HHMM.yaml`
-- User runs `/backlog` to create new `status.md` format when ready
 
 ### 5. Check & Fix Gitignore
 
@@ -172,7 +130,8 @@ Ensure `.gitignore` has required entries for ephemeral project files:
 
 ```bash
 required_entries=(
-  ".project/sessions/"
+  ".project/archive/sessions/"
+  ".project/archive/contexts/"
   ".project/status.md"
 )
 
@@ -180,6 +139,19 @@ for entry in "${required_entries[@]}"; do
   if ! grep -qxF "$entry" .gitignore 2>/dev/null; then
     echo "$entry" >> .gitignore
     echo "✓ Added $entry to .gitignore"
+  fi
+done
+
+# Remove old entries if present
+old_entries=(
+  ".project/sessions/"
+  ".project/session.yaml"
+)
+
+for entry in "${old_entries[@]}"; do
+  if grep -qxF "$entry" .gitignore 2>/dev/null; then
+    sed -i "\|^${entry}$|d" .gitignore
+    echo "✓ Removed old $entry from .gitignore"
   fi
 done
 ```
@@ -237,7 +209,7 @@ done
 Upgrade Complete
 
   Project: <name>
-  Schema: 1.0 (current)
+  Schema: 2.0 (current)
   ┌─────────────┬────────┐
   │    Area     │ Status │
   ├─────────────┼────────┤
@@ -255,11 +227,10 @@ Upgrade Complete
   └─────────────┴────────┘
 
 Changes:
-  ✓ Created .project/ideas
-  ✓ Migrated session.yaml to new schema (backed up to sessions/)
-  ✓ Archived status.yaml to sessions/
-  ✓ Added .project/status.md to .gitignore
-  ✓ Updated review-checklist.md
+  ✓ Migrated .project/sessions/ → .project/archive/sessions/
+  ✓ Removed deprecated session.yaml
+  ✓ Updated .gitignore entries
+  ✓ Updated schema to 2.0
   ✓ Refreshed N commands
 ```
 
@@ -268,7 +239,7 @@ If nothing changed:
 Upgrade Complete
 
   Project: <name>
-  Schema: 1.0 (current)
+  Schema: 2.0 (current)
 
   All checks passed. Commands refreshed (N files).
 ```
@@ -283,7 +254,8 @@ For projects without dev-toolkit structure:
 
 ```bash
 # Directories
-mkdir -p .project/{plans,sessions,reviews,discoveries,ideas}
+mkdir -p .project/plans
+mkdir -p .project/archive/{sessions,contexts,plans,discoveries,reviews,audits,ideas}
 mkdir -p .claude/{commands,hooks,templates}
 
 # Templates
@@ -292,9 +264,6 @@ cp ~/dev-toolkit/standards/templates/review-checklist.md .claude/templates/revie
 # Project files
 cp ~/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
 # Substitute: {{NAME}}, {{SERVICE_NAME}}, {{DATE}}
-
-cp ~/dev-toolkit/standards/schemas/session.yaml .project/session.yaml
-# Substitute: {{TIMESTAMP}}
 
 cp ~/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
 cp ~/dev-toolkit/templates/seed/.gitignore ./.gitignore
@@ -332,7 +301,7 @@ For each file found:
 Found existing documents:
 
   ARCHITECTURE.md → Looks like discovery
-    Suggest: mv to .project/discoveries/YYYY-MM-DD-architecture.md
+    Suggest: mv to .project/archive/discoveries/YYYY-MM-DD-architecture.md
 
   TODO.md → Looks like plan
     Suggest: mv to .project/plans/YYYY-MM-DD-todo.md
@@ -351,13 +320,13 @@ Legacy Upgrade Complete
   Project: <name>
 
   Created:
-    ✓ .project/ structure (5 directories)
+    ✓ .project/ structure (plans + archive subtree)
     ✓ .claude/ structure (3 directories)
-    ✓ project.yaml, session.yaml
+    ✓ project.yaml
     ✓ N command files
 
   Migrated:
-    ✓ ARCHITECTURE.md → .project/discoveries/...
+    ✓ ARCHITECTURE.md → .project/archive/discoveries/...
 
   Skipped:
     - NOTES.md (hybrid - review manually)
