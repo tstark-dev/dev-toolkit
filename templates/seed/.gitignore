@@ -41,6 +41,6 @@ Thumbs.db
 .cache/
 
 # Project working files (ephemeral)
-.project/sessions/
+.project/archive/sessions/
+.project/archive/contexts/
 .project/status.md
-.project/session.yaml

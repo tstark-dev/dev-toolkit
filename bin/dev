@@ -112,7 +112,6 @@ substitute_placeholders() {
 # RELATED FILES (audit these when modifying):
 #   - templates/seed/                         # Template copied by init
 #   - standards/schemas/project.yaml          # Copied to .project/project.yaml
-#   - standards/schemas/session.yaml          # Copied to .project/session.yaml
 #   - standards/commands/pointers/            # Pointer sources for .claude/commands/
 #   - standards/project-structure.yaml        # Defines valid project structure
 # ============================================================
@@ -171,10 +170,6 @@ EOF
     sed -i "s|{{NAME}}|$project_name|g" "$project_path/.project/project.yaml"
     sed -i "s|{{SERVICE_NAME}}|$package_name|g" "$project_path/.project/project.yaml"
     sed -i "s|{{DATE}}|$(date +%Y-%m-%d)|g" "$project_path/.project/project.yaml"
-
-    # Create session.yaml from schema template
-    cp "$TOOLKIT_DIR/standards/schemas/session.yaml" "$project_path/.project/session.yaml"
-    sed -i "s|{{TIMESTAMP}}|$(date -Iseconds)|g" "$project_path/.project/session.yaml"
 
     cd "$project_path"
 
@@ -677,6 +672,15 @@ cmd_deploy() {
     # Load project config
     local project_name=$(yq_go e '.name' .project/project.yaml)
     local service_name=$(yq_go e '.service_name' .project/project.yaml)
+
+    # Check if deployment section exists
+    local has_deployment=$(yq_go e '.deployment' .project/project.yaml)
+    if [[ "$has_deployment" == "null" ]]; then
+        log_error "No deployment config in project.yaml"
+        echo "  Add a deployment section to .project/project.yaml, or use a custom deploy.sh"
+        exit 1
+    fi
+
     local protocol=$(yq_go e '.deployment.protocol' .project/project.yaml)
     local machine=$(yq_go e ".deployment.$env.machine" .project/project.yaml)
     local port=$(yq_go e ".deployment.$env.port" .project/project.yaml)

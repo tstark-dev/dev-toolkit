@@ -1,114 +1,98 @@
 # Startup Command
 
-**Purpose:** Load context from previous sessions and resume work.
+**Purpose:** Resume work with minimal context overhead. Memory files are already loaded — present only the delta.
+
+**Key principle:** Memory files (architecture, patterns, gotchas, decisions) are auto-loaded into every conversation's system prompt. Startup does NOT re-present that knowledge. It presents only: what changed last session, what's blocked, and what to do next.
 
 ---
 
 ## What This Command Does
 
-When the user runs `/startup`, execute these four phases in order.
+When the user runs `/startup`, execute these phases in order.
 
-### Phase 1: Gather State
+### Phase 1: Gather Delta
 
 Read the following files. Skip any that don't exist — their absence is normal.
 
-1. **`.project/session.yaml`** — Read ALL fields:
-   - `last_topic` — what happened last
-   - `focus.task`, `focus.plan_ref`, `focus.files` — what was being worked on
-   - `decisions[]` — key decisions from previous sessions
-   - `blockers[]` — unresolved blockers
-   - `next[]` — planned next actions
-   - `notes` — freeform context (gotchas, workarounds, things that didn't work)
+1. **Latest session summary** — Read the last file (sorted by name) in `.project/archive/sessions/`. Note "Tried & Failed" section if present.
+2. **`.project/status.md`** — Current work in progress (skim for active tasks)
+3. **`.project/backlog.md`** — Remaining work queue (skim for completion %)
 
-2. **`.project/sessions/latest-summary.md`** — Follow the pointer to the actual archive file and read it. If the archive has a "What Didn't Work" section, note it for Phase 3.
+If no session summary exists in `archive/sessions/`, say: "No previous session found. Starting fresh."
 
-3. **`.project/status.md`** — Current work in progress
+**Context tape awareness:** If the user asks about something specific from a previous session, search `.project/archive/contexts/` via grep before asking the user to repeat themselves.
 
-4. **`.project/backlog.md`** — Remaining work queue
-
-### Phase 2: Check Git State
+### Phase 2: Check Live State
 
 Run these commands:
 - `git branch --show-current`
 - `git status --short`
 - `git log --oneline -5`
 
-### Phase 3: Present State
+### Phase 3: Present Compact Resume
 
-Display a structured summary using the format below. **Omit any section where the data is empty** — do not show "Decisions: none" or empty sections.
+Display a structured summary. **Target: ~10-15 lines of output.** If you're writing more than that, you're re-presenting knowledge that's already in memory files.
 
 ```
-## Session Resume
+## Resume
 
-**Branch:** `main` | **Working tree:** clean
-**Last checkpoint:** 2026-02-06
+**Branch:** `main` | **Tree:** clean | **Last:** YYYY-MM-DD
 
-### Focus
-Task: <focus.task>
-Plan: <focus.plan_ref>
-Files: <focus.files as comma-separated list>
+> [last_topic — 1-2 sentences from session summary]
 
-### Key Decisions
-- <from decisions[]>
+**Blockers:** [list, or omit section]
+**Watch out:** [1-line from Tried & Failed, or omit section]
+**History:** N session tapes in .project/archive/contexts/ — searchable for specific details
 
-### Blockers
-- <from blockers[]>
+**Next steps:**
+1. [from Next section of session summary]
+2. [from Next section of session summary]
 
-### What Happened Last
-<last_topic>
-
-### Watch Out
-<1-line summary from "What Didn't Work" section of session archive>
-
-### Next Steps
-1. <from next[]>
+Next: /command because [reason]
 ```
 
 **Display rules:**
-- If no session.yaml exists or it only has default/init values, say: "No previous session state found."
-- If git working tree is dirty: `**Working tree:** dirty (N uncommitted files)`
-- If the session archive has a "What Didn't Work" section, include the "Watch Out" section with a 1-line summary of key dead ends or gotchas.
-- If blockers[] is non-empty, always show the Blockers section even if other sections are omitted.
+- If no session summary exists, say: "No previous session found. Starting fresh."
+- If git tree is dirty: `**Tree:** dirty (N files)`
+- Omit any section with no data — do NOT show empty sections
+- Only show the **History** line if context tapes exist
+- Do NOT include: architecture overview, key decisions, configuration details, file listings, or anything that's already in memory files
+- The "Watch out" line is critical — surface dead ends from the last session so they aren't repeated
 
 ### Phase 4: Recommend Next Action
 
-Determine next command based on project state, then **always end with**:
+Determine next command based on project state. Always end the output with:
 
 ```
 Next: /command because [reason]
 ```
 
-If `blockers[]` is non-empty, mention blockers before the recommendation:
-
-```
-Blockers from last session:
-- <blocker 1>
-- <blocker 2>
-
-Next: /command because [reason]
-```
+If blockers are present in the session summary, mention them before the recommendation.
 
 ## State Machine Logic
 
 Determine next command based on project state:
 
 1. **No discovery or plan files exist**
-   - Next: `/discovery because no project defined`
+   → `Next: /discovery because no project defined`
 
 2. **Discovery exists, no plan file**
-   - Next: `/planning because we need to create an implementation plan`
+   → `Next: /planning because we need to create an implementation plan`
 
 3. **Plan exists, backlog shows 100% complete**
-   - Next: `/discovery because all planned work is complete`
+   → `Next: /discovery because all planned work is complete`
 
 4. **Backlog has outstanding tasks, no status.md**
-   - Next: `/backlog fetch because we need to pull the next block`
+   → `Next: /backlog fetch because we need to pull the next block`
 
 5. **Status.md exists with incomplete tasks**
-   - Next: `/implement because we have work in progress`
+   → `Next: /implement because we have work in progress`
+
+6. **Blockers are present** (checked before all above)
+   → Address blockers first, then fall through to the appropriate state above
 
 **Files to check:**
-- Discovery: `.project/discoveries/*.md` or `.project/discovery.md`
+- Discovery: `.project/archive/discoveries/*.md` or `.project/discovery.md`
 - Plan: `.project/plans/*.md`
 - Backlog: `.project/backlog.md`
 - Status: `.project/status.md`

@@ -6,22 +6,28 @@
 directories:
   required:
     - .project/plans
-    - .project/sessions
-    - .project/reviews
-    - .project/discoveries
-    - .project/ideas
+    - .project/archive/sessions
+    - .project/archive/contexts
+    - .project/archive/plans
+    - .project/archive/discoveries
+    - .project/archive/reviews
+    - .project/archive/audits
+    - .project/archive/ideas
     - .claude/commands
     - .claude/hooks
     - .claude/templates
 
   deprecated:
-    - .project/checkpoints  # Replaced by .project/sessions
+    - .project/checkpoints  # Replaced by .project/archive/sessions
+    - .project/sessions     # Moved to .project/archive/sessions
+    - .project/discoveries  # Moved to .project/archive/discoveries
+    - .project/reviews      # Moved to .project/archive/reviews
+    - .project/ideas        # Moved to .project/archive/ideas
 
 # Required files
 files:
   required:
     - .project/project.yaml   # Created by bin/dev init from standards/schemas/project.yaml
-    - .project/session.yaml   # Created by bin/dev init from standards/schemas/session.yaml
     - CLAUDE.md
     - README.md
     - .gitignore

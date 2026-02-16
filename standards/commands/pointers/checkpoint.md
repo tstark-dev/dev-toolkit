@@ -1,162 +1,156 @@
 # Checkpoint Command
 
-**Purpose:** Archive the current conversation and prepare for session continuity.
+**Purpose:** Sync knowledge to memory files, archive the session changelog and context tape, enforce memory budget.
+
+**Key principle:** Memory files are the knowledge base (auto-loaded every conversation). Session archives are the changelog (read only on startup). Context tapes are searchable reference (never auto-loaded). Checkpoint keeps memory current and lean.
 
 ---
 
 ## What This Command Does
 
-When the user runs `/checkpoint`, you should:
+When the user runs `/checkpoint`, execute these steps in order.
 
-### 1. Archive Session Summary
+### 1. Discover Memory Files
 
-Create a timestamped markdown file in `.project/sessions/` with a concise summary:
+Find the project's Claude memory directory:
+- Path pattern: `~/.claude/projects/-<mangled-project-path>/memory/`
+- Read every `.md` file in that directory
+- Count total lines across all files
+- Note: `MEMORY.md` is the index file (always loaded into system prompt). Other files are loaded only when MEMORY.md links to them.
 
-- **Filename format:** `YYYY-MM-DD_HHMMSS.md` (e.g., `2026-01-14_143022.md`)
-- **Length:** 500-1500 words
+If no memory directory exists, create it and create an empty `MEMORY.md`.
 
-**Format:** Use the template below:
+### 2. Update Memory Files (PRIMARY JOB)
 
-```markdown
-# Session Summary
+This is the most important step. Review your full conversation context and update memory files with new knowledge. Apply these **decay rules** to existing content:
 
-**Date:** YYYY-MM-DD
-**Duration:** Xh Ym (estimate from session start to checkpoint)
+| Content type | Action |
+|---|---|
+| Resolved blockers | Remove (unless resolution is a recurring gotcha) |
+| Completed work items | Remove from upcoming/current state sections |
+| Superseded decisions | Keep only current state, drop history |
+| Historical narratives | Replace with actionable facts |
+| Duplicates across files | Keep in the most specific file, remove from others |
+| Stale file/path references | Update or remove |
+| Temporary debugging notes | Remove |
 
-## What We Discussed
-[Prose summary of main topics and context...]
+**What to add:**
+- New architectural decisions or patterns
+- New gotchas or workarounds discovered
+- Updated current state (what's wired, what's stubbed)
+- New environment/config knowledge
+- Updated file references if code moved
 
-## Decisions Made
-- Decision 1 and why
-- Decision 2 and why
+**What NOT to put in memory:**
+- Session-specific narrative ("today we discussed...")
+- Completed task lists
+- Decisions that only matter for historical record (put in session archive instead)
 
-## What Was Accomplished
-- Completed item 1
-- Completed item 2
+### 3. Enforce Memory Budget
 
-## What Didn't Work
-- Approach attempted, why it failed, what replaced it
-- Error hit, root cause, workaround (if any)
-[Include dead ends, abandoned approaches, unexpected errors. This is expensive context to re-derive.]
+**Hard cap: 400 lines total** across all memory files.
 
-## Current State
-[Where we are now - reference status.md if it exists]
+After step 2, count total lines. If over 400:
+1. Identify the least-actionable content (historical context, verbose explanations)
+2. Consolidate: replace multi-line explanations with single-line facts
+3. Merge small topic files if they have <20 lines each
+4. Re-count. Repeat until under 400.
 
-## State Snapshot
-- **Branch:** `<current git branch>`
-- **Working tree:** clean | dirty (<list uncommitted files if dirty>)
-- **Active files:** <3-8 files most worked on this session>
-- **Active plan:** <path to plan file, or "none">
-- **Blockers:** <list, or "none">
+If you cannot get under 400 without losing critical knowledge, note this in the budget report (step 7) and aim for as close to 400 as possible.
 
-## Next Steps
-[What to do next - e.g., continue with status.md, run /backlog, etc.]
-```
-
-**Note:** Bracketed items [like this] are examples - replace with actual content.
-
-**CRITICAL:** Generate an actual concise summary, not a placeholder. You have full context of this session.
-
-### 2. Archive Completed Plans
+### 4. Archive Completed Plans
 
 Check `.project/plans/` for any plans with `status: completed`:
 - Read each plan file to check status line
-- If status is "completed", move to `.project/plans/archive/`
-- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/plans/archive/`
+- If status is "completed", move to `.project/archive/plans/`
+- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/archive/plans/`
+- Create the archive directory if it doesn't exist
 - Skip plans already in archive directory
-- This is a cleanup step - ensures old completed plans don't clutter active plans list
 
-### 3. Generate Last Topic Recap
+### 5. Write Slim Session Archive
 
-Generate a 2-sentence recap of the last topic discussed in this session:
-- First sentence: What was discussed (problem/context/topic)
-- Second sentence: What action was taken (decision made, file created, work completed)
-- Be factual and concise
-- Focus on the last substantive topic before the /checkpoint command
+Create a timestamped markdown file in `.project/archive/sessions/`:
 
-**Example format:**
-> "We discussed that the voice-assistant-server requires PAO to expose a POST /process endpoint that doesn't currently exist, and confirmed it's not in the backlog, plans, or existing ideas. I created an idea file capturing the complete contract from voice-assistant-server, including the request/response format, PAO's responsibilities for command interpretation and tool execution, and implementation considerations."
+- **Filename format:** `YYYY-MM-DD_HHMMSS.md`
+- **Length:** 200-400 words max. This is a changelog, not a narrative.
 
-### 4. Update session.yaml
+**Template:**
 
-Update `.project/session.yaml` with ALL fields populated from session context:
+```markdown
+# Session: YYYY-MM-DD
 
-```yaml
-last_updated: "2026-01-26T15:30:00-07:00"
-update_source: "checkpoint"
-last_topic: "We discussed X. I did Y."
-mode: idle
-focus:
-  task: "What was being actively worked on, or empty string"
-  plan_ref: "Path to active plan file, or empty string"
-  files:
-    - "src/file1.py"
-    - "src/file2.py"
-decisions:
-  - "Used structlog over stdlib logging — structured JSON output needed for OTel"
-  - "Kept processors in monorepo — shared types make separate repos painful"
-blockers:
-  - "Waiting on HA API token refresh — need to check with admin"
-next:
-  - "Wire up timer processor to intent router"
-  - "Add integration tests for ha_command query flow"
-  - "Review PR #14 feedback"
-notes: |
-  vLLM sometimes returns empty completions on first request after cold start.
-  Workaround: retry once with 500ms delay. Not worth fixing upstream.
+## Changed
+- [concrete changes made — files created/modified, features wired, bugs fixed]
+
+## Decided
+- [decision — one-line rationale]
+
+## Tried & Failed
+- [approach — why it failed]
+
+## Blockers
+- [unresolved blockers, if any]
+
+## Next
+- [2-3 prioritized actions]
 ```
 
 **Rules:**
-- Populate EVERY field. Use `""` for empty strings, `[]` for empty lists — never omit a field.
-- `last_topic` — 2-sentence recap from step 3
-- `last_updated` / `update_source` — current timestamp + "checkpoint"
-- `mode` — always set to `idle` (session is ending)
-- `focus.task` — what was being actively worked on (or `""`)
-- `focus.plan_ref` — path to active plan file (or `""`)
-- `focus.files` — 3-8 files most actively worked on this session (or `[]`)
-- `decisions[]` — flat string list in "Decision — reasoning" format
-- `blockers[]` — flat string list of anything blocking progress (or `[]`)
-- `next[]` — 2-5 concrete next actions, priority ordered
-- `notes` — freeform: things that didn't work, gotchas, workarounds, environment quirks (or `""`)
-- Carry forward unresolved decisions/blockers from previous session.yaml if they still apply
+- Omit empty sections entirely
+- No "What We Discussed" prose — that's what memory files are for
+- Focus on facts another agent needs to avoid wasted work
+- "Tried & Failed" is the most valuable section — dead ends are expensive to re-derive
 
-### 5. Update Pointer File
+### 6. Write Context Tape
 
-Create or overwrite `.project/sessions/latest-summary.md` with a pointer to the archive:
+Create a context tape in `.project/archive/contexts/` with the **same timestamp** as the session archive:
 
-```markdown
-# Latest Session
+- **Filename format:** `YYYY-MM-DD_HHMMSS.md`
+- **Purpose:** Searchable record of the full conversation dialogue
 
-See: .project/sessions/YYYY-MM-DD_HHMMSS.md
-```
+**Format rules:**
+- **Include:** User messages and Claude's prose responses only
+- **Exclude:** All tool calls, tool output, and system messages — cut entirely
+- What Claude says *before* a tool call gives the intent; what Claude says *after* gives the result. The tool invocation itself is noise in hindsight.
+- Chronological order, clear `USER:` / `CLAUDE:` delineation
+- Horizontal rules (`---`) between exchanges for readability
+- No line cap — excluding tool content is the size control; remaining dialogue is naturally compact
 
-Replace `YYYY-MM-DD_HHMMSS.md` with the actual archive filename created in step 1.
+**Context tapes are write-once** — never edited after creation, always searchable.
 
-### 6. Display Completion Banner
+### 7. Display Budget Report
 
-After all checkpoint files are written, display this banner:
+Show the checkpoint completion banner with memory budget info:
 
 ```
 +--------------------------------------------------------------+
 |                    CHECKPOINT COMPLETE                        |
 +--------------------------------------------------------------+
-|  Session archived to: .project/sessions/[filename]           |
-|  Session state saved to: .project/session.yaml               |
+|  Session archived:  .project/archive/sessions/[filename]     |
+|  Context tape:      .project/archive/contexts/[filename]     |
 |                                                              |
-|  It is now safe to:                                          |
-|    1. Run /clear then /startup to continue with fresh context|
-|    2. Close this session                                     |
+|  Memory Budget:                                              |
+|    MEMORY.md          XX lines                               |
+|    [other-file.md]    XX lines                               |
+|    ─────────────────────────                                 |
+|    Total:             XXX / 400 lines                        |
+|    Remaining:         XXX lines                              |
+|                                                              |
+|  Safe to /clear then /startup                                |
 +--------------------------------------------------------------+
 ```
 
-Replace `[filename]` with the actual session archive filename created.
-
-**Important:** Show ONLY the banner. Do not add additional explanatory text before or after the banner.
+**Rules:**
+- List every memory file with its line count
+- Show total vs budget (400)
+- If over budget, show `⚠ OVER BUDGET by XX lines` instead of remaining
+- Show ONLY the banner — no additional explanatory text before or after
 
 ---
 
 ## Notes
 
 - Does NOT modify status.md or backlog.md (those are working files)
-- Focus on capturing conversation context for continuity
-- Startup will follow the pointer in latest-summary.md to read the archive
+- Memory files are the primary deliverable — session archive is secondary
+- Context tape is tertiary — reference material, never loaded automatically
+- If memory files don't exist yet, this is a great time to bootstrap them from conversation context
