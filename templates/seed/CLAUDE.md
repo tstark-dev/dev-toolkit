@@ -9,6 +9,7 @@
 - `/backlog` - Fetch next task block or check status
 - `/implement` - Build features (after planning)
 - `/checkpoint` - Archive conversation and create summary for continuity
+- `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review against discovery and best practices
 - `/project-status` - Generate comprehensive project status report
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)

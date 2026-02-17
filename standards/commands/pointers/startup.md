@@ -10,6 +10,21 @@
 
 When the user runs `/startup`, execute these phases in order.
 
+### Phase 0: Check for Interrupted Checkpoint
+
+Check if `.project/.checkpoint_state` exists.
+
+If it does, display this banner **before any other output**:
+
+```
+#############################################
+### CHECKPOINT RECOVERY FILE PRESENT      ###
+### RUN /checkpoint-resume TO FINISH      ###
+#############################################
+```
+
+Do NOT stop — continue with normal startup output below. The user decides when to act on it.
+
 ### Phase 1: Gather Delta
 
 Read the following files. Skip any that don't exist — their absence is normal.

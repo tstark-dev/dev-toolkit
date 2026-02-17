@@ -44,6 +44,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/implement` - Build features following the plan
 - `/backlog` - Fetch next task block or check status
 - `/checkpoint` - Archive conversation, create context tape, sync memory
+- `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review
 - `/project-status` - Generate comprehensive project status report
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)
