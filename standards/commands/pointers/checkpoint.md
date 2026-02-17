@@ -1,77 +1,51 @@
 # Checkpoint Command
 
-**Purpose:** Sync knowledge to memory files, archive the session changelog and context tape, enforce memory budget.
+**Purpose:** Archive conversation, sync knowledge to memory files, enforce memory budget.
 
-**Key principle:** Memory files are the knowledge base (auto-loaded every conversation). Session archives are the changelog (read only on startup). Context tapes are searchable reference (never auto-loaded). Checkpoint keeps memory current and lean.
+**Key principle:** Write the hardest-to-recover artifacts first while context is fullest. The context tape is irreplaceable once context compacts — it goes first. Summary and memory updates require LLM synthesis but can be reconstructed from the tape if interrupted.
+
+**Resilience model:** A state file tracks progress. If checkpoint is interrupted (Ctrl+C, compaction, crash), `/checkpoint-resume` picks up where it left off using the tape as source material.
 
 ---
 
 ## What This Command Does
 
-When the user runs `/checkpoint`, execute these steps in order.
+When the user runs `/checkpoint`, execute these steps **in this exact order**.
 
-### 1. Discover Memory Files
+### 1. Write Context Tape (FIRST — mechanical, no LLM synthesis)
 
-Find the project's Claude memory directory:
-- Path pattern: `~/.claude/projects/-<mangled-project-path>/memory/`
-- Read every `.md` file in that directory
-- Count total lines across all files
-- Note: `MEMORY.md` is the index file (always loaded into system prompt). Other files are loaded only when MEMORY.md links to them.
+Create a context tape in `.project/archive/contexts/`:
 
-If no memory directory exists, create it and create an empty `MEMORY.md`.
+- **Filename format:** `YYYY-MM-DD_HHMMSS.md`
+- **Purpose:** Searchable record of the full conversation dialogue
 
-### 2. Update Memory Files (PRIMARY JOB)
+**Format rules:**
+- **Include:** User messages and Claude's prose responses only
+- **Exclude:** All tool calls, tool output, and system messages — cut entirely
+- What Claude says *before* a tool call gives the intent; what Claude says *after* gives the result. The tool invocation itself is noise in hindsight.
+- Chronological order, clear `USER:` / `CLAUDE:` delineation
+- Horizontal rules (`---`) between exchanges for readability
+- No line cap — excluding tool content is the size control; remaining dialogue is naturally compact
 
-This is the most important step. Review your full conversation context and update memory files with new knowledge. Apply these **decay rules** to existing content:
+**Context tapes are write-once** — never edited after creation, always searchable.
 
-| Content type | Action |
-|---|---|
-| Resolved blockers | Remove (unless resolution is a recurring gotcha) |
-| Completed work items | Remove from upcoming/current state sections |
-| Superseded decisions | Keep only current state, drop history |
-| Historical narratives | Replace with actionable facts |
-| Duplicates across files | Keep in the most specific file, remove from others |
-| Stale file/path references | Update or remove |
-| Temporary debugging notes | Remove |
+### 2. Create State File
 
-**What to add:**
-- New architectural decisions or patterns
-- New gotchas or workarounds discovered
-- Updated current state (what's wired, what's stubbed)
-- New environment/config knowledge
-- Updated file references if code moved
+Immediately after the tape is written, create `.project/.checkpoint_state`:
 
-**What NOT to put in memory:**
-- Session-specific narrative ("today we discussed...")
-- Completed task lists
-- Decisions that only matter for historical record (put in session archive instead)
+```yaml
+# Checkpoint was interrupted. Run /checkpoint-resume to finish.
+# Context tape: .project/archive/contexts/YYYY-MM-DD_HHMMSS.md
+summary: false
+```
 
-### 3. Enforce Memory Budget
+This file tracks checkpoint progress. Its existence means checkpoint is incomplete.
 
-**Hard cap: 400 lines total** across all memory files.
-
-After step 2, count total lines. If over 400:
-1. Identify the least-actionable content (historical context, verbose explanations)
-2. Consolidate: replace multi-line explanations with single-line facts
-3. Merge small topic files if they have <20 lines each
-4. Re-count. Repeat until under 400.
-
-If you cannot get under 400 without losing critical knowledge, note this in the budget report (step 7) and aim for as close to 400 as possible.
-
-### 4. Archive Completed Plans
-
-Check `.project/plans/` for any plans with `status: completed`:
-- Read each plan file to check status line
-- If status is "completed", move to `.project/archive/plans/`
-- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/archive/plans/`
-- Create the archive directory if it doesn't exist
-- Skip plans already in archive directory
-
-### 5. Write Slim Session Archive
+### 3. Write Slim Session Summary (LLM synthesis — scoped to this session)
 
 Create a timestamped markdown file in `.project/archive/sessions/`:
 
-- **Filename format:** `YYYY-MM-DD_HHMMSS.md`
+- **Filename format:** `YYYY-MM-DD_HHMMSS.md` (same timestamp as the context tape)
 - **Length:** 200-400 words max. This is a changelog, not a narrative.
 
 **Template:**
@@ -101,22 +75,71 @@ Create a timestamped markdown file in `.project/archive/sessions/`:
 - Focus on facts another agent needs to avoid wasted work
 - "Tried & Failed" is the most valuable section — dead ends are expensive to re-derive
 
-### 6. Write Context Tape
+**After writing the summary,** update the state file:
 
-Create a context tape in `.project/archive/contexts/` with the **same timestamp** as the session archive:
+```yaml
+# Checkpoint was interrupted. Run /checkpoint-resume to finish.
+# Context tape: .project/archive/contexts/YYYY-MM-DD_HHMMSS.md
+# Session summary: .project/archive/sessions/YYYY-MM-DD_HHMMSS.md
+summary: true
+```
 
-- **Filename format:** `YYYY-MM-DD_HHMMSS.md`
-- **Purpose:** Searchable record of the full conversation dialogue
+### 4. Archive Completed Plans
 
-**Format rules:**
-- **Include:** User messages and Claude's prose responses only
-- **Exclude:** All tool calls, tool output, and system messages — cut entirely
-- What Claude says *before* a tool call gives the intent; what Claude says *after* gives the result. The tool invocation itself is noise in hindsight.
-- Chronological order, clear `USER:` / `CLAUDE:` delineation
-- Horizontal rules (`---`) between exchanges for readability
-- No line cap — excluding tool content is the size control; remaining dialogue is naturally compact
+Check `.project/plans/` for any plans with `status: completed`:
+- Read each plan file to check status line
+- If status is "completed", move to `.project/archive/plans/`
+- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/archive/plans/`
+- Create the archive directory if it doesn't exist
+- Skip plans already in archive directory
 
-**Context tapes are write-once** — never edited after creation, always searchable.
+### 5. Update Memory Files (heaviest LLM work — last)
+
+Find the project's Claude memory directory:
+- Path pattern: `~/.claude/projects/-<mangled-project-path>/memory/`
+- Read every `.md` file in that directory
+- Count total lines across all files
+- Note: `MEMORY.md` is the index file (always loaded into system prompt). Other files are loaded only when MEMORY.md links to them.
+
+If no memory directory exists, create it and create an empty `MEMORY.md`.
+
+Review your full conversation context and update memory files with new knowledge. Apply these **decay rules** to existing content:
+
+| Content type | Action |
+|---|---|
+| Resolved blockers | Remove (unless resolution is a recurring gotcha) |
+| Completed work items | Remove from upcoming/current state sections |
+| Superseded decisions | Keep only current state, drop history |
+| Historical narratives | Replace with actionable facts |
+| Duplicates across files | Keep in the most specific file, remove from others |
+| Stale file/path references | Update or remove |
+| Temporary debugging notes | Remove |
+
+**What to add:**
+- New architectural decisions or patterns
+- New gotchas or workarounds discovered
+- Updated current state (what's wired, what's stubbed)
+- New environment/config knowledge
+- Updated file references if code moved
+
+**What NOT to put in memory:**
+- Session-specific narrative ("today we discussed...")
+- Completed task lists
+- Decisions that only matter for historical record (put in session archive instead)
+
+**Enforce memory budget — hard cap: 400 lines total** across all memory files.
+
+After updating, count total lines. If over 400:
+1. Identify the least-actionable content (historical context, verbose explanations)
+2. Consolidate: replace multi-line explanations with single-line facts
+3. Merge small topic files if they have <20 lines each
+4. Re-count. Repeat until under 400.
+
+If you cannot get under 400 without losing critical knowledge, note this in the budget report (step 7) and aim for as close to 400 as possible.
+
+### 6. Delete State File
+
+Remove `.project/.checkpoint_state`. Its absence means checkpoint completed successfully.
 
 ### 7. Display Budget Report
 
@@ -126,8 +149,8 @@ Show the checkpoint completion banner with memory budget info:
 +--------------------------------------------------------------+
 |                    CHECKPOINT COMPLETE                        |
 +--------------------------------------------------------------+
-|  Session archived:  .project/archive/sessions/[filename]     |
 |  Context tape:      .project/archive/contexts/[filename]     |
+|  Session archived:  .project/archive/sessions/[filename]     |
 |                                                              |
 |  Memory Budget:                                              |
 |    MEMORY.md          XX lines                               |
@@ -151,6 +174,6 @@ Show the checkpoint completion banner with memory budget info:
 ## Notes
 
 - Does NOT modify status.md or backlog.md (those are working files)
-- Memory files are the primary deliverable — session archive is secondary
-- Context tape is tertiary — reference material, never loaded automatically
+- The context tape is the most critical artifact — it's written first because it cannot be reconstructed after context compaction
+- If checkpoint is interrupted after the tape is written, `/checkpoint-resume` can finish the job from a fresh session
 - If memory files don't exist yet, this is a great time to bootstrap them from conversation context
