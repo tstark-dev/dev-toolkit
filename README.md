@@ -1,13 +1,13 @@
 # Dev-Toolkit
 
-**Project lifecycle and deployment toolkit for Claude Code workflows.**
+**Project lifecycle toolkit for Claude Code workflows.**
 
 ## What It Does
 
 - **`dev init`** - Create new projects from templates
-- **`dev deploy`** - Deploy services to dev/prod environments
+- **`dev update-schema`** - Migrate project.yaml to latest schema
 - **`dev archive`** - Freeze projects for maintenance mode
-- **`dev cleanup`** - Remove all project artifacts
+- **`./deploy`** - Per-project deployment script (see `standards/deployment.md`)
 
 ## Philosophy
 
@@ -15,7 +15,7 @@
 
 **Simple tools.** Bash scripts and Python CLIs. No unnecessary complexity.
 
-**Self-contained.** Everything needed to manage project lifecycle is here.
+**Self-contained.** Everything needed to manage project lifecycle is here. Deployment is self-contained per project — each project owns its own `./deploy` script.
 
 ## Quick Start
 
@@ -29,16 +29,15 @@ dev init my-api
 # Implement features
 /implement
 
-# Deploy to dev
-deploy dev
-
-# Deploy to prod
-deploy prod
+# Deploy (each project has its own deploy script)
+./deploy dev
+./deploy prod
 ```
 
 ## Documentation
 
 - Standards and specs: `standards/`
+- Deployment standard: `standards/deployment.md`
 - Command definitions: `standards/commands/pointers/`
 - Project structure schema: `standards/project-structure.yaml`
 

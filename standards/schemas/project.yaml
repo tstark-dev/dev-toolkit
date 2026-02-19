@@ -13,9 +13,8 @@ name: "{{NAME}}"
 service_name: "{{SERVICE_NAME}}"
 created: "{{DATE}}"
 
-# Deployment config is optional. Projects using bin/dev deploy
-# can add this section manually or during /planning.
-# Projects with custom deploy.sh scripts don't need it.
+# Deployment config is optional. Not used by dev-toolkit itself.
+# Projects may use this section for their own ./deploy scripts.
 #
 # deployment:
 #   protocol: http

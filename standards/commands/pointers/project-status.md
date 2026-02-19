@@ -104,14 +104,9 @@ Generate comprehensive project status report.
 - If backlog is 100% complete AND no ideas: State "Currently nothing to do with the project"
 
 ### Deployment Status
-- **For dev-toolkit projects:** Check service registry (`registry/services.json`)
-- **For other projects:** Read `.project/project.yaml` for service_name
-- Filter registry to show only current project's deployments
-- Group by environment (dev/prod) and machine
-- **Status determination:**
-  1. Check `docker ps` to verify container is running
-  2. If in registry but container not running: "routing configured, service not running"
-  3. If container running but not in registry: "service running but not tracked"
+- Check if a `./deploy` script exists at project root
+- If yes: Note it exists and check if any containers are running for the project's service_name
+- If no: State "No deploy script configured"
   4. If both present: Show container health status (healthy/unhealthy/starting)
 - Show: service name, port, container status, routing status
 - **Special case:** If project is not a deployable service (CLI tool, library, etc.), state "Not applicable" with brief explanation

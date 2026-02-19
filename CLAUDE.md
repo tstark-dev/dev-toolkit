@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Dev-toolkit provides project lifecycle and deployment tools for Claude Code workflows.
+Dev-toolkit provides project lifecycle tools for Claude Code workflows.
 
 **Core principle:** Stable interfaces. Projects depend on documented contracts, not implementation details.
 
@@ -16,7 +16,6 @@ Dev-toolkit provides project lifecycle and deployment tools for Claude Code work
 ├── bin/                          # Stable CLI tools (the contracts)
 ├── templates/                    # Project scaffolding
 ├── standards/                    # Command specs, schemas, templates
-├── registry/                     # Global deployment state
 ├── CLAUDE.md                     # This file
 └── README.md
 ```
@@ -61,10 +60,11 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
 ```bash
 dev init <name>           # Create new project
-dev deploy <env>          # Deploy to environment
+dev update-schema         # Migrate project.yaml to latest schema
 dev archive [path]        # Archive project
-dev cleanup <name>        # Remove all artifacts
 ```
+
+Deployment is handled by each project's own `./deploy` script. See `standards/deployment.md`.
 
 ### Project Structure
 
@@ -100,7 +100,7 @@ name: <project-name>
 service_name: <service-name>
 created: <date>
 
-# deployment: section is optional — only needed for bin/dev deploy
+# deployment: section is optional — not used by dev-toolkit itself
 ```
 
 ---
@@ -117,10 +117,8 @@ created: <date>
 ## When Making Changes
 
 **Safe to change:**
-- How ports are allocated internally
 - Where temporary files are stored
-- Implementation of `bin/deploy`
-- Service registry format
+- Internal implementation details of `bin/dev` subcommands
 
 **Never change without migration:**
 - CLI command signatures
@@ -133,6 +131,7 @@ created: <date>
 ## References
 
 - Command specs: `standards/commands/pointers/`
+- Deployment: `standards/deployment.md`
 - Docker/infra: `standards/docker.md`
 - Logging: `standards/logging.md`
 - Project structure: `standards/project-structure.yaml`
