@@ -10,16 +10,10 @@ to_version: "1.1"
 
 changes:
   - action: add_field
-    path: "deployment.healthcheck"
-    default: "/health"
-    description: "HTTP endpoint for Traefik health checks"
-    used_by: "bin/traefik-config"
-
-  - action: add_field
-    path: "deployment.timeout"
-    default: 30
-    description: "Container startup timeout in seconds"
-    used_by: "bin/dev deploy"
+    path: "some.new_field"
+    default: "value"
+    description: "Description of what this field does"
+    used_by: "dev update-schema"
 ```
 
 ## Migration Actions
@@ -38,7 +32,7 @@ Adds a new field to project.yaml with a default value.
 1. Increment version in `../CURRENT_SCHEMA_VERSION`
 2. Create `project-schema-X.Y-to-X.Z.yaml`
 3. Document all changes with context
-4. Update bin/dev to use new schema features
+4. Test with `dev update-schema`
 
 ## Applying Migrations
 
