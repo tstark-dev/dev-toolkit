@@ -5,7 +5,7 @@ Every deployable project includes a `deploy` script at the project root. This sc
 ## Script Interface
 
 ```
-./deploy <local|dev|prod> [--no-build]
+./deploy <local|dev|prod> [--no-build|stop|clean]
 ```
 
 | Argument | Required | Description |
@@ -14,6 +14,8 @@ Every deployable project includes a `deploy` script at the project root. This sc
 | `dev` | Yes (one of three) | Deploy container to dev environment (always 192.168.1.12) |
 | `prod` | Yes (one of three) | Deploy container to prod environment (.11 or .12 per project) |
 | `--no-build` | No | Skip image build; sync config and restart only (ignored for `local`) |
+| `stop` | No | Stop the container(s) without removing them |
+| `clean` | No | Stop and remove the container(s) |
 
 Projects that don't implement all three modes should accept all values but stub unused ones with a helpful message and `exit 1`.
 
@@ -37,7 +39,7 @@ PROD_DIR="/opt/mycloud/docker/<service>"
 # PROD_COMPOSE_DIR="/opt/mycloud/docker"
 
 usage() {
-    echo "Usage: ./deploy <local|dev|prod> [--no-build]"
+    echo "Usage: ./deploy <local|dev|prod> [--no-build|stop|clean]"
     exit 1
 }
 
@@ -46,11 +48,7 @@ if [ -z "$1" ]; then
 fi
 
 ENV="$1"
-NO_BUILD=false
-
-if [ "$2" = "--no-build" ]; then
-    NO_BUILD=true
-fi
+ACTION="$2"
 
 case "$ENV" in
     local)
@@ -59,10 +57,30 @@ case "$ENV" in
         # Example: exec npm run dev
         ;;
     dev)
-        # Container deploy to 192.168.1.12 (local machine)
+        case "$ACTION" in
+            stop)
+                docker compose -f docker-compose.dev.yml stop
+                ;;
+            clean)
+                docker compose -f docker-compose.dev.yml down
+                ;;
+            *)
+                # Container deploy to 192.168.1.12 (local machine)
+                ;;
+        esac
         ;;
     prod)
-        # Container deploy to prod host
+        case "$ACTION" in
+            stop)
+                ssh "$PROD_HOST" "cd $PROD_DIR && docker compose stop"
+                ;;
+            clean)
+                ssh "$PROD_HOST" "cd $PROD_DIR && docker compose down"
+                ;;
+            *)
+                # Container deploy to prod host
+                ;;
+        esac
         ;;
     *)
         usage
@@ -170,6 +188,23 @@ Skips image build and transfer. Useful for config-only changes or restarting a s
 | Local | Ignored |
 
 **Note:** Always use `docker compose up -d`, not `docker compose restart`. `up -d` re-reads the compose file and recreates containers if config changed. `restart` only stops/starts the existing container without picking up changes.
+
+---
+
+## `stop` and `clean` Actions
+
+Lifecycle management for running containers. Passed as the second argument after the environment.
+
+| Action | Command | Effect |
+|--------|---------|--------|
+| `stop` | `docker compose stop` | Stop container(s), preserve state |
+| `clean` | `docker compose down` | Stop and remove container(s) |
+
+- `stop` is useful for temporarily pausing a service without losing the container
+- `clean` removes the container entirely — next deploy creates a fresh one
+- Both actions work for `dev` and `prod` environments
+- `local` mode ignores these (no container to manage)
+- For shared compose prod deployments, target the specific service: `docker compose stop $SERVICE_NAME`
 
 ---
 
