@@ -30,8 +30,6 @@ Do NOT stop — continue with normal startup output below. The user decides when
 Read the following files. Skip any that don't exist — their absence is normal.
 
 1. **Latest session summary** — Read the last file (sorted by name) in `.project/archive/sessions/`. Note "Tried & Failed" section if present.
-2. **`.project/status.md`** — Current work in progress (skim for active tasks)
-3. **`.project/backlog.md`** — Remaining work queue (skim for completion %)
 
 If no session summary exists in `archive/sessions/`, say: "No previous session found. Starting fresh."
 
@@ -88,26 +86,19 @@ If blockers are present in the session summary, mention them before the recommen
 
 Determine next command based on project state:
 
-1. **No discovery or plan files exist**
+1. **Blockers present** (checked first)
+   → Address blockers, then fall through to appropriate state
+
+2. **No discovery and no plan exist**
    → `Next: /discovery because no project defined`
 
-2. **Discovery exists, no plan file**
-   → `Next: /planning because we need to create an implementation plan`
+3. **Discovery exists, no plan**
+   → `Next: enter plan mode — discovery doc exists but plan was never created; re-run /discovery to generate plan, or enter plan mode manually`
 
-3. **Plan exists, backlog shows 100% complete**
-   → `Next: /discovery because all planned work is complete`
-
-4. **Backlog has outstanding tasks, no status.md**
-   → `Next: /backlog fetch because we need to pull the next block`
-
-5. **Status.md exists with incomplete tasks**
-   → `Next: /implement because we have work in progress`
-
-6. **Blockers are present** (checked before all above)
-   → Address blockers first, then fall through to the appropriate state above
+4. **Plan exists**
+   → `Next: review plan + git log and continue building`
+      (Present plan filename and last few git commits as orientation)
 
 **Files to check:**
 - Discovery: `.project/archive/discoveries/*.md` or `.project/discovery.md`
 - Plan: `.project/plans/*.md`
-- Backlog: `.project/backlog.md`
-- Status: `.project/status.md`

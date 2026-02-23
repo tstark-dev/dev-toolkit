@@ -4,10 +4,7 @@
 
 ## Available Commands
 - `/startup` - Load context and resume work
-- `/discovery` - Freeform conversation to explore your idea
-- `/planning` - Create detailed implementation plan (after discovery)
-- `/backlog` - Fetch next task block or check status
-- `/implement` - Build features (after planning)
+- `/discovery` - Freeform conversation to explore your idea (creates plan automatically)
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review against discovery and best practices
@@ -17,14 +14,12 @@
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 
 ## Workflow
-1. `/discovery` - Tell your story, explore the idea
-2. `/planning` - Create concrete implementation plan
-3. `/implement` - Execute the plan
+1. `/discovery` - Tell your story, explore the idea (plan is created automatically)
+2. Build - Claude exits plan mode and implements directly
+3. `/checkpoint` - Archive the session when done
 
 ## Project Files
 - `.project/project.yaml` - Project identity metadata
-- `.project/status.md` - Current work in progress (created by /backlog)
-- `.project/backlog.md` - Remaining work queue (created by /planning)
 - `.project/plans/` - Active implementation plans
-- `.project/discovery.md` - Active discovery conversation
+- `.project/discovery.md` - Active discovery conversation (archived after plan approval)
 - `.project/archive/` - Historical records (sessions, contexts, discoveries, reviews, plans)

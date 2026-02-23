@@ -5,10 +5,10 @@ Generate comprehensive project status report.
 ## Process
 
 1. Check for active discovery (`.project/discovery.md`)
-2. Read most recent completed discovery (`.project/discoveries/*.md`)
-3. Identify related plan file (`.project/plans/*.md`)
-4. Read backlog (`.project/backlog.md`) and calculate completion
-5. Check for ideas (`.project/ideas/*.md`)
+2. Read most recent completed discovery (`.project/archive/discoveries/*.md`)
+3. Identify active plan file (`.project/plans/*.md`)
+4. Check plan progress (git log vs plan implementation steps)
+5. Check for ideas (`.project/archive/ideas/*.md`)
 6. Check deployment status (limited to current project only)
 7. Determine recommended next step
 
@@ -29,21 +29,17 @@ Generate comprehensive project status report.
   - [Key point 2]
   - ...
 
-**Related plan:** [path to plan file]
+**Active plan:** [path to plan file, or "No plan found"]
 
-**Completed backlog:**
-- **Total:** X tasks across Y blocks
-- **Status:** XX% complete
-- **Blocks:**
-  1. [Block name] - X tasks
-  2. [Block name] - X tasks
-  ...
+**Plan progress:**
+- **Status:** [In progress / Complete / Not started]
+- **Summary:** [What's been implemented based on git log vs plan steps]
 
 ### 2. Ideas
 [If ideas exist: List ideas]
 [If no ideas: State "No ideas captured."]
 
-[If backlog 100% complete and no ideas:]
+[If plan complete and no ideas:]
 **Currently nothing to do with the project** - all planned work is complete.
 
 [If outstanding issues noted:]
@@ -81,27 +77,25 @@ Generate comprehensive project status report.
 ### Active Discovery
 - Check if `.project/discovery.md` exists
 - If yes: State active discovery in progress, show status
-- If no: Find most recent file in `.project/discoveries/`
+- If no: Find most recent file in `.project/archive/discoveries/`
   - Extract topic from discovery file
   - Summarize key coverage points (3-6 bullet points)
 
-### Related Plan
-- Check backlog header for `**Plan:**` reference (primary source)
-- If no backlog, search plan files for discovery date/topic match
-- Parse discovery file for related plan mentions
-- Show plan file path if found, otherwise state "No related plan"
+### Active Plan
+- Check `.project/plans/` for `.md` files
+- Show plan file path if found, otherwise state "No plan found"
 
-### Backlog Status
-- Read `.project/backlog.md`
-- Count total tasks (completed + outstanding)
-- Calculate completion percentage
-- List block names with task counts
+### Plan Progress
+- Read the plan file's Implementation Steps
+- Run `git log --oneline -20` to see what's been committed
+- Cross-reference to estimate which steps are done
+- State: Not started / In progress (N of M steps) / Complete
 
 ### Ideas
-- Check if `.project/ideas/` exists and contains `.md` files
+- Check if `.project/archive/ideas/` exists and contains `.md` files
 - If yes: List all ideas (bullet points — title and date from each file)
 - If no: State "No ideas captured"
-- If backlog is 100% complete AND no ideas: State "Currently nothing to do with the project"
+- If plan is complete AND no ideas: State "Currently nothing to do with the project"
 
 ### Deployment Status
 - Check if a `./deploy` script exists at project root
@@ -113,11 +107,11 @@ Generate comprehensive project status report.
 
 ### Recommended Next Step
 Decision tree:
-1. **Active discovery exists, no plan:** Recommend `/planning`
-2. **Plan exists, backlog incomplete:** Recommend `/backlog fetch` or `/implement`
-3. **Backlog complete, uncommitted changes:** Recommend committing work
-4. **Backlog complete, ideas exist:** Ask which idea to work on
-5. **Backlog complete, no ideas, code review findings:** Recommend addressing review findings
+1. **Active discovery exists, no plan:** Enter plan mode to create implementation plan
+2. **Plan exists, work in progress:** Continue building
+3. **Plan complete, uncommitted changes:** Recommend committing work
+4. **Plan complete, ideas exist:** Ask which idea to work on
+5. **Plan complete, no ideas, code review findings:** Recommend addressing review findings
 6. **Everything complete:** Recommend `/discovery` for next feature
 
 ## Guidelines
@@ -132,28 +126,28 @@ Decision tree:
 
 ### Scenario 1: Work in progress
 - Active discovery: No
-- Backlog: 50% complete
+- Plan: In progress (3 of 7 steps committed)
 - Ideas: None
 - Deployment: Not applicable (toolkit)
-- **Next step:** Continue implementation via `/implement`
+- **Next step:** Continue building
 
 ### Scenario 2: Clean slate
 - Active discovery: No
-- Backlog: 100% complete
+- Plan: Complete
 - Ideas: None
 - Deployment: Multiple services running
 - **Next step:** `/discovery` for next feature
 
 ### Scenario 3: Ideas pending
 - Active discovery: No
-- Backlog: 100% complete
+- Plan: Complete
 - Ideas: 3 items listed
 - Deployment: Service running in dev
 - **Next step:** Ask which idea to work on
 
 ### Scenario 4: Discovery started
 - Active discovery: Yes (in progress)
-- Backlog: N/A
+- Plan: N/A
 - Ideas: N/A
 - Deployment: N/A
-- **Next step:** Complete discovery, then `/planning`
+- **Next step:** Complete discovery (plan is created automatically at end)
