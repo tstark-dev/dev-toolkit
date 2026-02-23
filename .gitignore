@@ -5,9 +5,16 @@ testundeploy/
 tmp/
 
 # Project working files (ephemeral)
-.project/sessions/
-.project/status.md
+.project/archive/sessions/
+.project/archive/contexts/
+.project/archive/discoveries/
+.project/archive/plans/
+.project/archive/reviews/
+.project/archive/audits/
+.project/archive/ideas/
 .project/session.yaml
+.project/status.md
+.project/backlog.md
 
 # Python
 __pycache__/
