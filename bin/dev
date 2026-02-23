@@ -137,6 +137,10 @@ EOF
     done
     log_success "Created command pointers from standards"
 
+    # Create gitignored dirs that can't be tracked via .gitkeep in seed
+    mkdir -p "$project_path/.project/archive/sessions"
+    mkdir -p "$project_path/.project/archive/contexts"
+
     # Make hooks executable
     [[ -d "$project_path/.claude/hooks" ]] && chmod +x "$project_path/.claude/hooks/"* 2>/dev/null || true
 

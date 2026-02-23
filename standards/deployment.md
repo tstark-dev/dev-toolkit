@@ -208,6 +208,40 @@ Lifecycle management for running containers. Passed as the second argument after
 
 ---
 
+## Reading Config from project.yaml
+
+Deploy scripts may read deployment config from `.project/project.yaml`. Use stdlib Python only — **do not require pyyaml or any third-party package**.
+
+Rather than a general YAML parser, extract only the known keys you need using regex. This is honest about what it's doing and has no hidden failure modes from structural assumptions:
+
+```bash
+eval "$(python3 - <<'PYEOF'
+import re, sys
+
+content = open('.project/project.yaml').read()
+
+def get(pattern):
+    m = re.search(pattern, content, re.M)
+    if not m:
+        print(f"ERROR: could not find key in project.yaml", file=sys.stderr)
+        sys.exit(1)
+    return m.group(1).strip('"\'')
+
+print('PROD_PORT='      + get(r'^\s+prod_port:\s+(\S+)'))
+print('DEV_PORT='       + get(r'^\s+dev_port:\s+(\S+)'))
+print('CONTAINER_PORT=' + get(r'^\s+container_port:\s+(\S+)'))
+print('PROD_TARGET='    + get(r'^\s+target:\s+(\S+)'))
+PYEOF
+)"
+```
+
+**Rules:**
+- No pyyaml, no third-party parsers
+- Fail explicitly (`sys.exit(1)`) if a key is missing — don't let silent misparse cause a bad deploy
+- Extract only the keys you actually use
+
+---
+
 ## SSH Remote Commands
 
 `set -e` catches local failures, but remote commands need care. Always chain remote commands with `&&` so failures propagate:
