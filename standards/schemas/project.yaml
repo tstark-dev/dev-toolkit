@@ -16,14 +16,16 @@ created: "{{DATE}}"
 # Deployment config is optional. Not used by dev-toolkit itself.
 # Projects may use this section for their own ./deploy scripts.
 #
-# deployment:
-#   protocol: http
-#   internal_port: 9000
-#   dev:
-#     machine: null
-#     port: null
-#     traefik_hostname: null
+# deployments:
 #   prod:
-#     machine: null
-#     port: null
-#     traefik_hostname: null
+#     url: https://<service>.local.fbnapps.com
+#     prod_port: <host-port>
+#     container_port: <internal-port>
+#     machine: machine_11
+#     target: http://<service>:<container-port>
+#   dev:
+#     url: https://<service>.dev.local.fbnapps.com
+#     dev_port: <host-port>
+#     container_port: <internal-port>
+#     machine: machine_12
+#     target: http://192.168.1.12:<host-port>

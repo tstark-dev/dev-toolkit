@@ -91,7 +91,47 @@ fi
 
 For missing required files, copy from templates and substitute placeholders.
 
-### 4. Migrate Legacy Session Files
+### 4. Check & Fix Deploy Script
+
+Check if `./deploy` exists at the project root.
+
+**If `./deploy` exists:**
+- Grep for `local)` to verify it handles the `local` mode. If missing, note it in the report as a gap — do **not** auto-modify the existing script.
+
+**If `./deploy` is missing:**
+
+Gather required data:
+1. Read `.project/project.yaml` for: `service_name`, `type`, and the `deployments` block
+2. Check if `Dockerfile` exists at the project root
+
+**If all data is available** (`deployments` block present in project.yaml, `Dockerfile` exists):
+- Generate `./deploy` following `~/dev-toolkit/standards/deployment.md` (standalone compose model)
+- Derive `PROD_HOST`, ports, URLs, and targets from the `deployments` block
+- Include `local`, `dev`, and `prod` modes — stub `local` with a helpful message and `exit 1` (do not include Traefik rule generation or other infrastructure concerns)
+- Make the script executable: `chmod +x ./deploy`
+
+**If data is missing**, stop and ask before generating:
+
+```
+Missing data needed to generate deploy script:
+
+1. Does this project have a Dockerfile? [yes/no]
+   (no = local-only or non-containerized; deploy script may not be needed)
+
+2. [if Dockerfile] What ports does the service use?
+   Prod port: ____
+   Dev port:  ____
+
+3. [if Dockerfile] Does prod target machine_11 (default) or machine_12 (GPU/local)?
+
+4. Does `local` mode apply?
+   (i.e., can it run directly without Docker, e.g. `exec python app.py`?)
+   If yes, what is the run command?
+```
+
+After receiving answers, generate the script accordingly.
+
+### 5. Migrate Legacy Session Files
 
 **Detect old session format:**
 
@@ -124,7 +164,7 @@ if [[ -f .project/status.yaml ]]; then
 fi
 ```
 
-### 5. Check & Fix Gitignore
+### 6. Check & Fix Gitignore
 
 Ensure `.gitignore` has required entries for ephemeral project files:
 
@@ -165,13 +205,13 @@ if git ls-files --error-unmatch .project/status.md &>/dev/null; then
 fi
 ```
 
-### 5. Check & Fix Templates
+### 7. Check & Fix Templates
 
 Check `.claude/templates/review-checklist.md`:
 - Missing → Copy from `~/dev-toolkit/standards/templates/review-checklist.md`
 - Outdated → Update to current version
 
-### 6. Check & Fix Schema
+### 8. Check & Fix Schema
 
 ```bash
 current=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
@@ -183,7 +223,7 @@ if [[ "$project" != "$current" ]]; then
 fi
 ```
 
-### 7. Refresh Commands
+### 9. Refresh Commands
 
 **Always performed.** Commands are refreshed on every upgrade. All commands are pointers.
 
@@ -203,28 +243,30 @@ EOF
 done
 ```
 
-### 9. Report
+### 10. Report
 
 ```
 Upgrade Complete
 
   Project: <name>
   Schema: 2.0 (current)
-  ┌─────────────┬────────┐
-  │    Area     │ Status │
-  ├─────────────┼────────┤
-  │ Directories │ OK     │
-  ├─────────────┼────────┤
-  │ Files       │ OK     │
-  ├─────────────┼────────┤
-  │ Gitignore   │ OK     │
-  ├─────────────┼────────┤
-  │ Templates   │ OK     │
-  ├─────────────┼────────┤
-  │ Schema      │ OK     │
-  ├─────────────┼────────┤
-  │ Commands    │ N      │
-  └─────────────┴────────┘
+  ┌───────────────┬────────┐
+  │    Area       │ Status │
+  ├───────────────┼────────┤
+  │ Directories   │ OK     │
+  ├───────────────┼────────┤
+  │ Files         │ OK     │
+  ├───────────────┼────────┤
+  │ Deploy script │ OK     │
+  ├───────────────┼────────┤
+  │ Gitignore     │ OK     │
+  ├───────────────┼────────┤
+  │ Templates     │ OK     │
+  ├───────────────┼────────┤
+  │ Schema        │ OK     │
+  ├───────────────┼────────┤
+  │ Commands      │ N      │
+  └───────────────┴────────┘
 
 Changes:
   ✓ Migrated .project/sessions/ → .project/archive/sessions/
