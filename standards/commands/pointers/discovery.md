@@ -4,16 +4,30 @@
 
 ---
 
+## Phase 0: Write Context Tape (FIRST — before any other action)
+
+Silently write current conversation context to `.project/archive/contexts/YYYY-MM-DD_HHMMSS.md`.
+
+- **Unconditional and silent** — no user-facing output, no LLM synthesis
+- Create `.project/archive/contexts/` if it doesn't exist
+- **Format:** Same as checkpoint context tapes — user/Claude dialogue only, no tool calls
+  - Chronological order, `USER:` / `CLAUDE:` delineation, `---` between exchanges
+  - If no prior conversation exists (fresh session), create the file with just the timestamp header and a note: `(Discovery started from fresh session)`
+
+This is a safety net. If discovery is interrupted, context is not lost.
+
+---
+
 ## Before Starting
 
 **Check discovery status:**
 
 1. If `.project/discovery.md` exists:
    - ERROR: Active discovery in progress
-   - Options: Run `/planning` to plan it, OR delete it and start fresh
+   - Options: Enter plan mode to create a plan from it, OR delete it and start fresh
    - STOP - do not proceed
 
-2. If `.project/discoveries/` exists with archived files:
+2. If `.project/archive/discoveries/` exists with archived files:
    - INFO: Previous discovery found (archived)
    - Starting new discovery session for next feature/extension
    - Proceed with discovery
@@ -148,7 +162,7 @@ After approval, write everything to `.project/discovery.md` in this format:
 
 ## Next Steps
 
-Run `/planning` to create a detailed implementation plan.
+Plan mode will create implementation plan.
 ```
 
 ### 7. Update Project Metadata
@@ -170,14 +184,19 @@ deployment:
     traefik_hostname: <project-name>.local.fbnapps.com  # or null if no prod
 ```
 
-### 8. Suggest Next Step
+### 8. Enter Plan Mode
 
-Tell the user:
-```
-Discovery complete! I've captured everything in .project/discovery.md
+After writing `discovery.md` and updating `project.yaml`:
 
-Next step: Run `/planning` to create a detailed implementation plan based on this discovery.
-```
+1. Announce: "Discovery captured. Entering plan mode to create implementation plan..."
+2. Call `EnterPlanMode`
+3. Create plan in `.project/plans/YYYY-MM-DD-{slug}.md`
+   - Slug: kebab-case from discovery doc title (e.g., `catfood-api`)
+   - Same format as existing plans: Goal, Context, Implementation Steps, Files to Change, Risks, Testing Plan
+4. Present plan for approval via `ExitPlanMode`
+5. On approval:
+   - Archive `discovery.md` → `.project/archive/discoveries/YYYY-MM-DD-{slug}-discovery.md` (paired by slug)
+   - Exit plan mode and begin building
 
 ---
 
@@ -191,7 +210,7 @@ Next step: Run `/planning` to create a detailed implementation plan based on thi
 - **Suggest improvements** - But don't override their vision
 
 ### Don't:
-- **Rush to technical details** - That's for `/planning`
+- **Rush to technical details** - That's for the plan
 - **Dismiss ideas** - Even if scope seems huge, capture it
 - **Force a structure** - Let the conversation flow naturally
 - **Skip to implementation** - This is exploration, not execution
@@ -206,12 +225,13 @@ Discovery is complete when:
 3. You have enough context for planning
 4. Open questions are captured for later
 
-It's okay if details are fuzzy - that's what `/planning` is for.
+It's okay if details are fuzzy — the plan is for details.
 
 Then:
 1. Update `.project/project.yaml` with project type
 2. Write `.project/discovery.md` with all context
-3. Tell user: "Discovery complete! Run `/planning` next."
+3. Enter plan mode to create the implementation plan
+4. On plan approval, archive `discovery.md` and begin building
 
 ---
 
@@ -239,4 +259,4 @@ Then:
 
 **User:** "Yes!"
 
-**You:** *Writes discovery.md with all the context*
+**You:** *Writes discovery.md with all the context, then enters plan mode*

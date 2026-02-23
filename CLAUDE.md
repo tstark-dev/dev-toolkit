@@ -26,8 +26,8 @@ Dev-toolkit provides project lifecycle tools for Claude Code workflows.
 
 When working on dev-toolkit features:
 
-1. Use `/planning` to create implementation plans in `.project/plans/`
-2. Use `/implement` to build features
+1. Use `/discovery` to define the feature — plan mode creates the plan automatically
+2. Build features (Claude exits plan mode and implements directly)
 3. Use `/checkpoint` to archive session state
 4. No deployment - toolkit doesn't deploy, it enables deployment
 
@@ -38,10 +38,7 @@ When working on dev-toolkit features:
 Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
 - `/startup` - Load context and resume work
-- `/discovery` - Freeform conversation to explore your idea
-- `/planning` - Create implementation plans
-- `/implement` - Build features following the plan
-- `/backlog` - Fetch next task block or check status
+- `/discovery` - Freeform conversation to explore your idea (creates plan automatically)
 - `/checkpoint` - Archive conversation, create context tape, sync memory
 - `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review
@@ -72,8 +69,6 @@ Deployment is handled by each project's own `./deploy` script. See `standards/de
 my-project/
 ├── .project/
 │   ├── project.yaml      # Project identity (slim)
-│   ├── status.md          # Current work in progress
-│   ├── backlog.md         # Remaining work queue
 │   ├── plans/             # Active implementation plans
 │   └── archive/           # Historical records
 │       ├── sessions/      # Slim session summaries

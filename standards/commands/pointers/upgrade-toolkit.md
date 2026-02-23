@@ -160,7 +160,7 @@ if [[ -f .project/status.yaml ]]; then
   timestamp=$(date +%Y-%m-%d-%H%M)
   mv .project/status.yaml .project/archive/sessions/legacy-status-${timestamp}.yaml
   echo "✓ Archived old status.yaml to archive/sessions/"
-  echo "  Note: status.yaml is deprecated - use /backlog to create status.md"
+  echo "  Note: status.yaml is deprecated - use plans in .project/plans/ for active work tracking"
 fi
 ```
 
@@ -172,7 +172,6 @@ Ensure `.gitignore` has required entries for ephemeral project files:
 required_entries=(
   ".project/archive/sessions/"
   ".project/archive/contexts/"
-  ".project/status.md"
 )
 
 for entry in "${required_entries[@]}"; do
@@ -186,6 +185,8 @@ done
 old_entries=(
   ".project/sessions/"
   ".project/session.yaml"
+  ".project/status.md"
+  ".project/backlog.md"
 )
 
 for entry in "${old_entries[@]}"; do
@@ -196,13 +197,15 @@ for entry in "${old_entries[@]}"; do
 done
 ```
 
-If `.project/status.md` is currently tracked, remove it:
+If `.project/status.md` or `.project/backlog.md` are currently tracked, remove them:
 
 ```bash
-if git ls-files --error-unmatch .project/status.md &>/dev/null; then
-  git rm --cached .project/status.md
-  echo "✓ Removed .project/status.md from git tracking"
-fi
+for tracked_file in .project/status.md .project/backlog.md; do
+  if git ls-files --error-unmatch "$tracked_file" &>/dev/null; then
+    git rm --cached "$tracked_file"
+    echo "✓ Removed $tracked_file from git tracking"
+  fi
+done
 ```
 
 ### 7. Check & Fix Templates

@@ -173,7 +173,7 @@ Show the checkpoint completion banner with memory budget info:
 
 ## Notes
 
-- Does NOT modify status.md or backlog.md (those are working files)
+- Does NOT modify status.md (that is a working file)
 - The context tape is the most critical artifact — it's written first because it cannot be reconstructed after context compaction
 - If checkpoint is interrupted after the tape is written, `/checkpoint-resume` can finish the job from a fresh session
 - If memory files don't exist yet, this is a great time to bootstrap them from conversation context
