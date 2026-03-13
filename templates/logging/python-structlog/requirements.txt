@@ -1,4 +1,4 @@
 # Structured logging dependencies
-# See: ~/dev-toolkit/standards/logging.md
+# See: /srv/dev/tools/dev-toolkit/standards/logging.md
 
 structlog>=24.1.0

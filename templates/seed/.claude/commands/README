@@ -2,7 +2,7 @@
 
 1. No command .md files live in the seed template
    - All commands are generated as pointers by `bin/dev init`
-   - Pointers reference ~/dev-toolkit/standards/commands/pointers/
+   - Pointers reference /srv/dev/tools/dev-toolkit/standards/commands/pointers/
    - /upgrade-toolkit regenerates all pointers from the same source
 
 2. No .gitkeep needed - dev init populates this directory before git init

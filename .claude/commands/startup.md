@@ -1,3 +1,3 @@
 # Startup
 
-See: ~/dev-toolkit/standards/commands/pointers/startup.md
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/startup.md

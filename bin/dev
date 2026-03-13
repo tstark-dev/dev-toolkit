@@ -10,7 +10,7 @@
 
 set -e
 
-TOOLKIT_DIR="${DEV_TOOLKIT_DIR:-$HOME/dev-toolkit}"
+TOOLKIT_DIR="${DEV_TOOLKIT_DIR:-/srv/dev/tools/dev-toolkit}"
 TEMPLATES_DIR="$TOOLKIT_DIR/templates"
 ARCHIVES_DIR="$HOME/projects/software/personal/code/archives"
 
@@ -113,10 +113,11 @@ cmd_init() {
     local package_name=$(to_snake_case "$project_name")
     local github_org=""
 
-    # Auto-detect GitHub org (required)
+    # Auto-detect GitHub org from directory path (required)
     case "$(pwd)" in
-        */projects/software/personal*) github_org="tstark-personal" ;;
-        *) log_error "Cannot detect GitHub org from path. Run from ~/projects/software/personal/"; exit 1 ;;
+        */projects/personal*)  github_org="tstark-personal" ;;
+        */projects/fbnapps*)   github_org="FBN-Software" ;;
+        *) log_error "Cannot detect GitHub org from path. Run from a recognized org directory under /srv/dev/projects/"; exit 1 ;;
     esac
 
     log_info "Creating seed project: $project_name"
@@ -132,14 +133,16 @@ cmd_init() {
         cat > "$project_path/.claude/commands/$cmd_name" << EOF
 # $cmd_title
 
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF
     done
     log_success "Created command pointers from standards"
 
     # Create gitignored dirs that can't be tracked via .gitkeep in seed
+    mkdir -p "$project_path/.project/features"
     mkdir -p "$project_path/.project/archive/sessions"
     mkdir -p "$project_path/.project/archive/contexts"
+    mkdir -p "$project_path/.project/archive/features"
 
     # Make hooks executable
     [[ -d "$project_path/.claude/hooks" ]] && chmod +x "$project_path/.claude/hooks/"* 2>/dev/null || true
@@ -156,11 +159,11 @@ EOF
     cd "$project_path"
 
     # Create Python venv
-    if command -v python3.13 &>/dev/null; then
-        python3.13 -m venv .venv
+    if command -v python3 &>/dev/null; then
+        python3 -m venv .venv
         log_success "Created Python venv"
     else
-        log_warn "Python 3.13 not found, skipping venv"
+        log_warn "python3 not found, skipping venv"
     fi
 
     # Initialize git and push to GitHub
@@ -170,7 +173,7 @@ EOF
     git commit -q -m "Initial project setup
 
 Created with: dev init $project_name
-Seed project - type determined during /planning"
+Seed project - run /discovery to get started"
     log_success "Initialized git (main branch)"
 
     log_info "Creating GitHub repo: $github_org/$project_name"

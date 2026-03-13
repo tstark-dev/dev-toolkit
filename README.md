@@ -23,11 +23,14 @@
 # Create a new project
 dev init my-api
 
-# In Claude session, plan it
-/planning
+# Explore the idea, create a plan
+/discovery
 
-# Implement features
-/implement
+# Build (Claude exits plan mode and implements directly)
+# ...
+
+# Archive the session
+/checkpoint
 
 # Deploy (each project has its own deploy script)
 ./deploy dev

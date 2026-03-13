@@ -1,3 +1,3 @@
 # Review Checklist
 
-See: ~/dev-toolkit/standards/templates/review-checklist.md
+See: /srv/dev/tools/dev-toolkit/standards/templates/review-checklist.md

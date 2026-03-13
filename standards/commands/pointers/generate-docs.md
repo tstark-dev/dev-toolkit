@@ -82,7 +82,7 @@ Each agent receives:
    ```
    Proceed after warning.
 
-3. **Read spec:** `/home/tyler/dev-toolkit/standards/doc-types/{type}.md`
+3. **Read spec:** `/srv/dev/tools/dev-toolkit/standards/doc-types/{type}.md`
 
 4. **Execute** the Process section from that spec, passing any remaining args
 

@@ -1,3 +1,3 @@
 # Discovery
 
-See: ~/dev-toolkit/standards/commands/pointers/discovery.md
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/discovery.md

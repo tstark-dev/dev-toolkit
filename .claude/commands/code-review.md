@@ -1,3 +1,3 @@
 # Code Review
 
-See: ~/dev-toolkit/standards/commands/pointers/code-review.md
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/code-review.md
