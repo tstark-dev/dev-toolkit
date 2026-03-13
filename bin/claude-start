@@ -6,10 +6,12 @@
 
 BLUE='\033[0;34m'
 GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
 NC='\033[0m'
 
 log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
 log_success() { echo -e "${GREEN}[OK]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 
 # Activate venv if found
 activate_venv() {
@@ -27,8 +29,61 @@ is_initiative_dir() {
     [[ -f "plan.md" && -f "status.yaml" && -f "session.yaml" ]]
 }
 
+# Ensure per-project settings.local.json has required rules
+ensure_project_settings() {
+    local settings_file=".claude/settings.local.json"
+    local required_rules=(
+        'Bash(git *)'
+        'Write(.project/**)'
+        'Edit(.project/**)'
+        'Bash(rm .project/.checkpoint_state)'
+    )
+
+    # Build the required rules as a JSON array
+    local required_json
+    required_json=$(printf '%s\n' "${required_rules[@]}" | jq -R . | jq -s .)
+
+    if [ -f "$settings_file" ]; then
+        # Get existing allow rules (default to empty array)
+        local existing_json
+        existing_json=$(jq '.permissions.allow // []' "$settings_file" 2>/dev/null || echo '[]')
+
+        # Find missing rules
+        local missing_json
+        missing_json=$(jq -n --argjson required "$required_json" --argjson existing "$existing_json" \
+            '$required - $existing')
+
+        local missing_count
+        missing_count=$(echo "$missing_json" | jq 'length')
+
+        if [ "$missing_count" -gt 0 ]; then
+            log_warn "Per-project settings missing $missing_count permission rule(s):"
+            echo "$missing_json" | jq -r '.[] | "  + \(.)"'
+            echo ""
+            read -rp "Add these rules to $settings_file? [Y/n] " answer
+            if [[ "$answer" =~ ^[Nn] ]]; then
+                log_info "Skipped settings merge"
+                return
+            fi
+            # Merge: add missing rules to existing allow list
+            local merged
+            merged=$(jq --argjson missing "$missing_json" \
+                '.permissions.allow = (.permissions.allow // []) + $missing' "$settings_file")
+            echo "$merged" | jq . > "$settings_file"
+            log_success "Updated $settings_file"
+        fi
+    else
+        # Create new settings file
+        mkdir -p .claude
+        jq -n --argjson rules "$required_json" \
+            '{"permissions": {"allow": $rules}}' > "$settings_file"
+        log_success "Created $settings_file with per-project permissions"
+    fi
+}
+
 main() {
     activate_venv || true
+    ensure_project_settings
 
     local startup_cmd=".claude/commands/startup.md"
     local system_prompt=".claude/system-prompt.txt"
