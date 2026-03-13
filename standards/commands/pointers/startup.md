@@ -84,7 +84,29 @@ If blockers are present in the session summary, mention them before the recommen
 
 ## State Machine Logic
 
-Determine next command based on project state:
+Determine next command based on project state. Check `.project/features/` first; fall back to old paths if it doesn't exist.
+
+### Feature Bundle State Machine (primary)
+
+Scan `.project/features/*/status` files:
+
+1. **`in_progress` feature found**
+   → List in-progress features, show todo.md progress (checked/total items)
+   → `Next: continue building <feature-slug> — review todo.md and pick up where you left off`
+
+2. **`planned` feature found (no in_progress)**
+   → `Next: review plan for <feature-slug> and start building`
+   → Show plan.md filename for reference
+
+3. **`discovered` feature found (no planned or in_progress)**
+   → `Next: enter plan mode — discovery exists for <feature-slug> but plan was never created; re-run /discovery to generate plan, or enter plan mode manually`
+
+4. **No features at all**
+   → `Next: /discovery because no active feature`
+
+### Legacy Fallback (old structure)
+
+If `.project/features/` does not exist, use old logic:
 
 1. **Blockers present** (checked first)
    → Address blockers, then fall through to appropriate state
@@ -97,8 +119,8 @@ Determine next command based on project state:
 
 4. **Plan exists**
    → `Next: review plan + git log and continue building`
-      (Present plan filename and last few git commits as orientation)
+     (Present plan filename and last few git commits as orientation)
 
-**Files to check:**
+**Legacy files to check:**
 - Discovery: `.project/archive/discoveries/*.md` or `.project/discovery.md`
 - Plan: `.project/plans/*.md`

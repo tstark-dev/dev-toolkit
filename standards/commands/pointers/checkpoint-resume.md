@@ -41,9 +41,13 @@ Extract from the state file:
 
 1. Skip to memory update (step 4 below)
 
-### 4. Archive Completed Plans
+### 4. Archive Completed Features and Plans
 
-Check `.project/plans/` for any plans with `status: completed`:
+**Feature bundles (primary):** Scan `.project/features/*/status` for any feature with status `complete`:
+- Move the entire feature bundle directory to `.project/archive/features/<slug>/`
+- Create `.project/archive/features/` if it doesn't exist
+
+**Legacy plans (fallback):** Check `.project/plans/` for any plans with `status: completed`:
 - Read each plan file to check status line
 - If status is "completed", move to `.project/archive/plans/`
 - Create the archive directory if it doesn't exist

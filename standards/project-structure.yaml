@@ -6,10 +6,12 @@
 directories:
   required:
     - .project/plans
+    - .project/features
     - .project/archive/sessions
     - .project/archive/contexts
     - .project/archive/plans
     - .project/archive/discoveries
+    - .project/archive/features
     - .project/archive/reviews
     - .project/archive/audits
     - .project/archive/ideas

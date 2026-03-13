@@ -32,8 +32,8 @@ PROCESS:
    - Scope = changed files only
 
 2. **Read discovery docs** for alignment check:
-   - Read `.project/discoveries/*.md` (all discovery docs including archived ones)
-   - Read any active plan in `.project/plans/` if it exists
+   - **Feature bundles (primary):** Read `.project/features/*/discovery.md` and `.project/features/*/plan.md` for active features
+   - **Legacy fallback:** Read `.project/discoveries/*.md` and any active plan in `.project/plans/` if feature bundles don't exist
 
 3. **Run automated tools** on changed files only:
    - Linting, type checking as applicable to the project
@@ -73,7 +73,9 @@ Be direct and specific. Actionable fixes, not vague suggestions.
 Comprehensive review of the entire project against all discovery documents.
 
 PROCESS:
-1. Read and understand ALL discovery documents (including archived ones in `.project/discoveries/`)
+1. Read and understand ALL discovery documents:
+   - **Feature bundles (primary):** `.project/features/*/discovery.md`
+   - **Legacy fallback:** `.project/discoveries/` (including archived ones)
 2. Read review checklist at `.claude/templates/review-checklist.md` if it exists
 3. Run automated tools (linting, type checking, test coverage)
 4. Work through the full codebase systematically

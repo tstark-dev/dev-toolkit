@@ -30,12 +30,14 @@
 
 ### 2. Check & Fix Directories
 
-**Required directories:** (from `~/dev-toolkit/standards/project-structure.yaml`)
+**Required directories:** (from `/srv/dev/tools/dev-toolkit/standards/project-structure.yaml`)
 - `.project/plans`
+- `.project/features`
 - `.project/archive/sessions`
 - `.project/archive/contexts`
 - `.project/archive/plans`
 - `.project/archive/discoveries`
+- `.project/archive/features`
 - `.project/archive/reviews`
 - `.project/archive/audits`
 - `.project/archive/ideas`
@@ -105,7 +107,7 @@ Gather required data:
 2. Check if `Dockerfile` exists at the project root
 
 **If all data is available** (`deployments` block present in project.yaml, `Dockerfile` exists):
-- Generate `./deploy` following `~/dev-toolkit/standards/deployment.md` (standalone compose model)
+- Generate `./deploy` following `/srv/dev/tools/dev-toolkit/standards/deployment.md` (standalone compose model)
 - Derive `PROD_HOST`, ports, URLs, and targets from the `deployments` block
 - Include `local`, `dev`, and `prod` modes — stub `local` with a helpful message and `exit 1` (do not include Traefik rule generation or other infrastructure concerns)
 - Make the script executable: `chmod +x ./deploy`
@@ -211,13 +213,13 @@ done
 ### 7. Check & Fix Templates
 
 Check `.claude/templates/review-checklist.md`:
-- Missing → Copy from `~/dev-toolkit/standards/templates/review-checklist.md`
+- Missing → Copy from `/srv/dev/tools/dev-toolkit/standards/templates/review-checklist.md`
 - Outdated → Update to current version
 
 ### 8. Check & Fix Schema
 
 ```bash
-current=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
+current=$(cat /srv/dev/tools/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
 project=$(yq e '.schema_version' .project/project.yaml)
 
 if [[ "$project" != "$current" ]]; then
@@ -235,13 +237,13 @@ fi
 rm -f .claude/commands/*.md
 
 # Generate pointer files for all commands
-for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
+for cmd in /srv/dev/tools/dev-toolkit/standards/commands/pointers/*.md; do
   cmd_name=$(basename "$cmd")
   cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
   cat > .claude/commands/$cmd_name << EOF
 # $cmd_title
 
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF
 done
 ```
@@ -300,31 +302,32 @@ For projects without dev-toolkit structure:
 ```bash
 # Directories
 mkdir -p .project/plans
-mkdir -p .project/archive/{sessions,contexts,plans,discoveries,reviews,audits,ideas}
+mkdir -p .project/features
+mkdir -p .project/archive/{sessions,contexts,plans,discoveries,features,reviews,audits,ideas}
 mkdir -p .claude/{commands,hooks,templates}
 
 # Templates
-cp ~/dev-toolkit/standards/templates/review-checklist.md .claude/templates/review-checklist.md
+cp /srv/dev/tools/dev-toolkit/standards/templates/review-checklist.md .claude/templates/review-checklist.md
 
 # Project files
-cp ~/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
+cp /srv/dev/tools/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
 # Substitute: {{NAME}}, {{SERVICE_NAME}}, {{DATE}}
 
-cp ~/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
-cp ~/dev-toolkit/templates/seed/.gitignore ./.gitignore
+cp /srv/dev/tools/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
+cp /srv/dev/tools/dev-toolkit/templates/seed/.gitignore ./.gitignore
 ```
 
 ### 3. Generate Command Pointers
 
 ```bash
 # Generate pointer files for all commands
-for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
+for cmd in /srv/dev/tools/dev-toolkit/standards/commands/pointers/*.md; do
   cmd_name=$(basename "$cmd")
   cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
   cat > .claude/commands/$cmd_name << EOF
 # $cmd_title
 
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
+See: /srv/dev/tools/dev-toolkit/standards/commands/pointers/$cmd_name
 EOF
 done
 ```
@@ -365,7 +368,7 @@ Legacy Upgrade Complete
   Project: <name>
 
   Created:
-    ✓ .project/ structure (plans + archive subtree)
+    ✓ .project/ structure (plans + features + archive subtree)
     ✓ .claude/ structure (3 directories)
     ✓ project.yaml
     ✓ N command files

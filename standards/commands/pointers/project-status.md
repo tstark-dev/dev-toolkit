@@ -4,9 +4,9 @@ Generate comprehensive project status report.
 
 ## Process
 
-1. Check for active discovery (`.project/discovery.md`)
-2. Read most recent completed discovery (`.project/archive/discoveries/*.md`)
-3. Identify active plan file (`.project/plans/*.md`)
+1. Check for active features (`.project/features/*/status`) with fallback to legacy paths
+2. Read most recent completed discovery
+3. Identify active plan
 4. Check plan progress (git log vs plan implementation steps)
 5. Check for ideas (`.project/archive/ideas/*.md`)
 6. Check deployment status (limited to current project only)
@@ -17,8 +17,17 @@ Generate comprehensive project status report.
 ```markdown
 ## Project Status Report
 
-### 1. Active Discovery
-[Status: Yes/No]
+### 1. Active Features
+
+[If `.project/features/` exists:]
+| Feature | Status | Todo Progress |
+|---------|--------|---------------|
+| <slug>  | in_progress | 3/7 |
+| <slug>  | planned | — |
+
+[If no features dir, fall back to legacy:]
+
+**Active Discovery:** [Yes/No]
 
 [If no active discovery:]
 **Last completed discovery:**
@@ -74,25 +83,35 @@ Generate comprehensive project status report.
 
 ## Logic for Determining Sections
 
-### Active Discovery
+### Active Features (primary)
+
+If `.project/features/` exists:
+- Scan all `status` files in `.project/features/*/`
+- For `in_progress` features, read `todo.md` and count checked/total items
+- For `planned` features, note plan exists but work hasn't started
+- For `discovered` features, note discovery exists but plan not yet created
+
+### Active Features (legacy fallback)
+
+If `.project/features/` does not exist:
 - Check if `.project/discovery.md` exists
 - If yes: State active discovery in progress, show status
 - If no: Find most recent file in `.project/archive/discoveries/`
   - Extract topic from discovery file
   - Summarize key coverage points (3-6 bullet points)
 
-### Active Plan
+### Active Plan (legacy)
 - Check `.project/plans/` for `.md` files
 - Show plan file path if found, otherwise state "No plan found"
 
 ### Plan Progress
-- Read the plan file's Implementation Steps
+- Read the plan file's Implementation Steps (from feature bundle or `.project/plans/`)
 - Run `git log --oneline -20` to see what's been committed
 - Cross-reference to estimate which steps are done
 - State: Not started / In progress (N of M steps) / Complete
 
 ### Ideas
-- Check if `.project/archive/ideas/` exists and contains `.md` files
+- Check if `.project/ideas/` exists and contains `.md` files
 - If yes: List all ideas (bullet points — title and date from each file)
 - If no: State "No ideas captured"
 - If plan is complete AND no ideas: State "Currently nothing to do with the project"
@@ -107,12 +126,16 @@ Generate comprehensive project status report.
 
 ### Recommended Next Step
 Decision tree:
-1. **Active discovery exists, no plan:** Enter plan mode to create implementation plan
-2. **Plan exists, work in progress:** Continue building
-3. **Plan complete, uncommitted changes:** Recommend committing work
-4. **Plan complete, ideas exist:** Ask which idea to work on
-5. **Plan complete, no ideas, code review findings:** Recommend addressing review findings
-6. **Everything complete:** Recommend `/discovery` for next feature
+1. **`discovered` feature exists:** Enter plan mode to create implementation plan
+2. **`planned` feature exists:** Review plan and start building
+3. **`in_progress` feature exists:** Continue building
+4. **`complete` feature exists:** Run `/checkpoint` to archive
+5. **Legacy: Active discovery exists, no plan:** Enter plan mode to create implementation plan
+6. **Legacy: Plan exists, work in progress:** Continue building
+7. **Plan complete, uncommitted changes:** Recommend committing work
+8. **Plan complete, ideas exist:** Ask which idea to work on
+9. **Plan complete, no ideas, code review findings:** Recommend addressing review findings
+10. **Everything complete:** Recommend `/discovery` for next feature
 
 ## Guidelines
 
@@ -124,30 +147,26 @@ Decision tree:
 
 ## Example Scenarios
 
-### Scenario 1: Work in progress
-- Active discovery: No
-- Plan: In progress (3 of 7 steps committed)
+### Scenario 1: Feature in progress
+- Active features: `workout-tracker` (in_progress, 3/7 todos)
 - Ideas: None
 - Deployment: Not applicable (toolkit)
 - **Next step:** Continue building
 
 ### Scenario 2: Clean slate
-- Active discovery: No
-- Plan: Complete
+- Active features: None
 - Ideas: None
 - Deployment: Multiple services running
 - **Next step:** `/discovery` for next feature
 
 ### Scenario 3: Ideas pending
-- Active discovery: No
-- Plan: Complete
+- Active features: None (last feature archived)
 - Ideas: 3 items listed
 - Deployment: Service running in dev
 - **Next step:** Ask which idea to work on
 
 ### Scenario 4: Discovery started
-- Active discovery: Yes (in progress)
-- Plan: N/A
+- Active features: `new-api` (discovered)
 - Ideas: N/A
 - Deployment: N/A
-- **Next step:** Complete discovery (plan is created automatically at end)
+- **Next step:** Enter plan mode for `new-api`

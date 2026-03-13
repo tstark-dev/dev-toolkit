@@ -22,18 +22,19 @@ This is a safety net. If discovery is interrupted, context is not lost.
 
 **Check discovery status:**
 
-1. If `.project/discovery.md` exists:
-   - ERROR: Active discovery in progress
-   - Options: Enter plan mode to create a plan from it, OR delete it and start fresh
-   - STOP - do not proceed
+1. If `.project/features/` exists, scan for any `status` file containing `discovered`:
+   - If found: ERROR — Active discovery in progress for feature `<slug>`
+   - Options: Enter plan mode to create a plan from it, OR delete the feature dir and start fresh
+   - STOP — do not proceed
+   - Note: Features at other statuses (`planned`, `in_progress`, `complete`) do NOT block new discovery
 
-2. If `.project/archive/discoveries/` exists with archived files:
-   - INFO: Previous discovery found (archived)
-   - Starting new discovery session for next feature/extension
-   - Proceed with discovery
+2. **Fallback (old structure):** If `.project/features/` does not exist, check `.project/discovery.md`:
+   - If exists: ERROR — Active discovery in progress (legacy format)
+   - Options: Enter plan mode to create a plan from it, OR delete it and start fresh
+   - STOP — do not proceed
 
 3. Otherwise:
-   - INFO: First discovery session
+   - INFO: Starting new discovery session
    - Proceed with discovery
 
 ---
@@ -114,7 +115,11 @@ Wait for user approval before proceeding.
 
 ### 6. Capture the Discovery
 
-After approval, write everything to `.project/discovery.md` in this format:
+After approval, create the feature bundle:
+
+1. **Derive slug** from the project/feature name (kebab-case, e.g., `catfood-api`)
+2. **Create directory:** `.project/features/<slug>/`
+3. **Write `discovery.md`** inside the feature dir:
 
 ```markdown
 # Project Discovery
@@ -165,6 +170,8 @@ After approval, write everything to `.project/discovery.md` in this format:
 Plan mode will create implementation plan.
 ```
 
+4. **Write `status`** file: plain text containing `discovered`
+
 ### 7. Update Project Metadata
 
 Update `.project/project.yaml` with the discovered information:
@@ -186,16 +193,16 @@ deployment:
 
 ### 8. Enter Plan Mode
 
-After writing `discovery.md` and updating `project.yaml`:
+After writing `discovery.md`, `status`, and updating `project.yaml`:
 
 1. Announce: "Discovery captured. Entering plan mode to create implementation plan..."
 2. Call `EnterPlanMode`
-3. Create plan in `.project/plans/YYYY-MM-DD-{slug}.md`
-   - Slug: kebab-case from discovery doc title (e.g., `catfood-api`)
+3. Create plan in `.project/features/<slug>/plan.md`
    - Same format as existing plans: Goal, Context, Implementation Steps, Files to Change, Risks, Testing Plan
-4. Present plan for approval via `ExitPlanMode`
-5. On approval:
-   - Archive `discovery.md` → `.project/archive/discoveries/YYYY-MM-DD-{slug}-discovery.md` (paired by slug)
+4. Create `todo.md` in `.project/features/<slug>/` with markdown checkboxes derived from plan steps
+5. Present plan for approval via `ExitPlanMode`
+6. On approval:
+   - Update `status` to `planned`, then `in_progress` when building starts
    - Exit plan mode and begin building
 
 ---
@@ -229,9 +236,9 @@ It's okay if details are fuzzy — the plan is for details.
 
 Then:
 1. Update `.project/project.yaml` with project type
-2. Write `.project/discovery.md` with all context
-3. Enter plan mode to create the implementation plan
-4. On plan approval, archive `discovery.md` and begin building
+2. Create `.project/features/<slug>/` with `discovery.md` and `status`
+3. Enter plan mode to create `plan.md` and `todo.md` in the feature dir
+4. On plan approval, update `status` and begin building
 
 ---
 
@@ -259,4 +266,4 @@ Then:
 
 **User:** "Yes!"
 
-**You:** *Writes discovery.md with all the context, then enters plan mode*
+**You:** *Creates `.project/features/workout-tracker/` with discovery.md + status, then enters plan mode*

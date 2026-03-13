@@ -84,9 +84,16 @@ Create a timestamped markdown file in `.project/archive/sessions/`:
 summary: true
 ```
 
-### 4. Archive Completed Plans
+### 4. Archive Completed Features and Plans
 
-Check `.project/plans/` for any plans with `status: completed`:
+**Feature bundles (primary):** Scan `.project/features/*/status` for any feature with status `complete`:
+- Move the entire feature bundle directory to `.project/archive/features/<slug>/`
+- Create `.project/archive/features/` if it doesn't exist
+
+**Update in-progress features:** For features with status `in_progress`:
+- Update `todo.md` — check off items that were completed during this session
+
+**Legacy plans (fallback):** Check `.project/plans/` for any plans with `status: completed`:
 - Read each plan file to check status line
 - If status is "completed", move to `.project/archive/plans/`
 - Use Bash `mv` command: `mv .project/plans/plan-name.md .project/archive/plans/`

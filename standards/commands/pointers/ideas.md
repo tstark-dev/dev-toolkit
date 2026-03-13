@@ -32,9 +32,9 @@ Conversational capture of an idea. Discovery-lite flow.
    - If current project: use current directory
    - If different project:
      - Search common locations:
-       - `~/dev-toolkit` (if name is "dev-toolkit")
-       - `~/projects/<name>`
-       - `~/projects/software/personal/<name>`
+       - `/srv/dev/tools/dev-toolkit` (if name is "dev-toolkit")
+       - `/srv/dev/projects/personal/<name>`
+       - `/srv/dev/projects/fbnapps/<name>`
      - If found: confirm with user "Is this the project? `<path>`"
      - If not found or user says no: ask "Enter the project path:"
    - Verify `.project/` directory exists at path
@@ -144,9 +144,9 @@ Graduate an idea to a discovery session.
      - Options: list of idea titles
 
 2. **Check for active discovery**
-   - Read target idea's project path (current project for promote)
-   - Check if `.project/discovery.md` exists
-   - If exists: "Active discovery already in progress. Complete or delete it first."
+   - **Feature bundles (primary):** Scan `.project/features/*/status` for `discovered` status
+   - **Legacy fallback:** Check if `.project/discovery.md` exists
+   - If active discovery found: "Active discovery already in progress. Complete or delete it first."
    - Stop if blocked
 
 3. **Start discovery**
@@ -194,7 +194,7 @@ Agent: What problem does this solve?
 User: just capture it
 Agent: Here's what I'll capture:
        **Project:** spending-sentinel
-       **Path:** ~/projects/.../ideas/2026-01-24-dark-mode-support.md
+       **Path:** /srv/dev/projects/.../ideas/2026-01-24-dark-mode-support.md
        ...
        Save this?
 User: yes
@@ -204,7 +204,7 @@ Agent: Idea captured!
 ### Capture for different project
 ```
 User: /ideas capture --project dev-toolkit
-Agent: Is this the project? ~/dev-toolkit
+Agent: Is this the project? /srv/dev/tools/dev-toolkit
 User: yes
 Agent: Describe your idea...
 ...
