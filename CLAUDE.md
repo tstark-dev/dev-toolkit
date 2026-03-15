@@ -58,7 +58,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
 ```bash
 dev init <name>           # Create new project
-dev update-schema         # Migrate project.yaml to latest schema
+dev upgrade               # Update project to current dev-toolkit standards
 dev archive [path]        # Archive project
 ```
 

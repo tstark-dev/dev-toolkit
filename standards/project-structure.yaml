@@ -7,6 +7,7 @@ directories:
   required:
     - .project/plans
     - .project/features
+    - .project/ideas
     - .project/archive/sessions
     - .project/archive/contexts
     - .project/archive/plans

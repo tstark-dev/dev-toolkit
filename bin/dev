@@ -4,7 +4,7 @@
 #
 # Usage:
 #   dev init <name>                  Create new project
-#   dev update-schema                Update project.yaml to latest schema version
+#   dev upgrade                      Update project to current dev-toolkit standards
 #   dev archive [path]               Archive project
 #
 
@@ -46,14 +46,14 @@ usage() {
 Usage: dev <command> [options]
 
 Commands:
-    init <name>                  Create new seed project
-    update-schema                Update project.yaml to latest schema version
-    archive [path]               Archive project for maintenance
-    help                         Show this help
+    init <name>              Create new seed project
+    upgrade                  Update project to current dev-toolkit standards
+    archive [path]           Archive project for maintenance
+    help                     Show this help
 
 Examples:
     dev init my-api
-    dev update-schema
+    dev upgrade
     dev archive ~/projects/my-api
 EOF
 }
@@ -196,128 +196,192 @@ Seed project - run /discovery to get started"
 }
 
 # ============================================================
-# update-schema - Migrate project.yaml to latest schema
+# upgrade - Idempotent project structure upgrade
 # ============================================================
-cmd_update_schema() {
-    # Check if we're in a project directory
+# RELATED FILES (audit these when modifying):
+#   - standards/project-structure.yaml   # Defines required/deprecated dirs
+#   - standards/schemas/project.yaml     # Schema template for project.yaml
+#   - standards/commands/pointers/       # Pointer sources for .claude/commands/
+#   - standards/templates/               # Template files to sync
+# ============================================================
+cmd_upgrade() {
     [[ ! -f ".project/project.yaml" ]] && { log_error "Not in a project directory"; exit 1; }
 
-    local current_schema=$(cat "$TOOLKIT_DIR/templates/CURRENT_SCHEMA_VERSION")
-    local project_schema=$(yq_go e '.schema_version' .project/project.yaml)
+    local project_name
+    project_name=$(grep '^name:' .project/project.yaml | head -1 | awk '{print $2}' | tr -d '"')
+    local changes=0
 
-    log_info "Checking schema version..."
-    echo "  Current: $project_schema"
-    echo "  Latest: $current_schema"
-    echo ""
+    log_info "Upgrading project: $project_name"
 
-    if [[ "$project_schema" == "$current_schema" ]]; then
-        log_success "Project schema is already up to date (v$current_schema)"
-        exit 0
-    fi
+    # --- Step 2: Create missing directories ---
+    local required_dirs=(
+        ".project/plans"
+        ".project/features"
+        ".project/ideas"
+        ".project/archive/sessions"
+        ".project/archive/contexts"
+        ".project/archive/plans"
+        ".project/archive/discoveries"
+        ".project/archive/features"
+        ".project/archive/reviews"
+        ".project/archive/audits"
+        ".project/archive/ideas"
+        ".claude/commands"
+        ".claude/hooks"
+        ".claude/templates"
+    )
 
-    # Find all migrations needed
-    local migrations_dir="$TOOLKIT_DIR/templates/migrations"
-    local version="$project_schema"
-    local migrations=()
-
-    # Build list of migrations to apply
-    while [[ "$version" != "$current_schema" ]]; do
-        local next_migration=""
-
-        # Find migration file starting with current version
-        for file in "$migrations_dir"/project-schema-${version}-to-*.yaml; do
-            if [[ -f "$file" ]]; then
-                next_migration="$file"
-                # Extract target version from filename
-                version=$(basename "$file" .yaml | sed "s/project-schema-${version}-to-//")
-                migrations+=("$next_migration")
-                break
-            fi
-        done
-
-        if [[ -z "$next_migration" ]]; then
-            log_error "No migration path found from v$project_schema to v$current_schema"
-            exit 1
-        fi
-
-        # Safety check to prevent infinite loops
-        if [[ ${#migrations[@]} -gt 100 ]]; then
-            log_error "Too many migrations (${#migrations[@]}). Something is wrong."
-            exit 1
+    for dir in "${required_dirs[@]}"; do
+        if [[ ! -d "$dir" ]]; then
+            mkdir -p "$dir"
+            log_success "Created $dir"
+            ((changes++))
         fi
     done
 
-    if [[ ${#migrations[@]} -eq 0 ]]; then
-        log_success "No migrations needed"
-        exit 0
-    fi
+    # --- Step 3: Migrate deprecated directories ---
+    local deprecated_migrations=(
+        "sessions:archive/sessions"
+        "discoveries:archive/discoveries"
+        "reviews:archive/reviews"
+        "ideas:archive/ideas"
+    )
 
-    # Apply each migration
-    for migration_file in "${migrations[@]}"; do
-        local from_version=$(yq_go e '.from_version' "$migration_file")
-        local to_version=$(yq_go e '.to_version' "$migration_file")
+    for entry in "${deprecated_migrations[@]}"; do
+        local old_dir=".project/${entry%%:*}"
+        local new_dir=".project/${entry##*:}"
 
-        log_info "Applying migration: $from_version → $to_version"
-
-        # Process each change in the migration
-        local change_count=$(yq_go e '.changes | length' "$migration_file")
-
-        for ((i=0; i<change_count; i++)); do
-            local action=$(yq_go e ".changes[$i].action" "$migration_file")
-            local path=$(yq_go e ".changes[$i].path" "$migration_file")
-            local default=$(yq_go e ".changes[$i].default" "$migration_file")
-            local description=$(yq_go e ".changes[$i].description" "$migration_file")
-            local used_by=$(yq_go e ".changes[$i].used_by" "$migration_file")
-
-            if [[ "$action" == "add_field" ]]; then
-                echo "  + $path = $default"
-                echo "    Used by: $used_by"
-                echo "    Description: $description"
-                echo ""
-
-                # Add the field to project.yaml
-                # Quote string values, keep numeric values unquoted
-                if [[ "$default" =~ ^[0-9]+$ ]]; then
-                    yq_go e -i ".$path = $default" .project/project.yaml
-                else
-                    yq_go e -i ".$path = \"$default\"" .project/project.yaml
-                fi
-            elif [[ "$action" == "remove_field" ]]; then
-                echo "  - $path (removed)"
-                echo "    Description: $description"
-                echo ""
-
-                # Remove the field from project.yaml
-                yq_go e -i "del(.$path)" .project/project.yaml
-            elif [[ "$action" == "rename_field" ]]; then
-                local new_path=$(yq_go e ".changes[$i].new_path" "$migration_file")
-                echo "  ~ $path → $new_path (renamed)"
-                echo "    Description: $description"
-                echo ""
-
-                # Copy value from old path to new path, then delete old
-                local value=$(yq_go e ".$path" .project/project.yaml)
-                if [[ "$value" =~ ^[0-9]+$ ]]; then
-                    yq_go e -i ".$new_path = $value" .project/project.yaml
-                else
-                    yq_go e -i ".$new_path = \"$value\"" .project/project.yaml
-                fi
-                yq_go e -i "del(.$path)" .project/project.yaml
-            else
-                log_error "Unknown migration action: $action"
-                exit 1
+        if [[ -d "$old_dir" ]]; then
+            if [[ -n "$(ls -A "$old_dir" 2>/dev/null)" ]]; then
+                mkdir -p "$new_dir"
+                mv "$old_dir"/*.md "$new_dir/" 2>/dev/null || true
+                mv "$old_dir"/*.yaml "$new_dir/" 2>/dev/null || true
+                log_success "Migrated $old_dir/ → $new_dir/"
+                ((changes++))
             fi
-        done
-
-        # Update schema version to the target of this migration
-        yq_go e -i ".schema_version = \"$to_version\"" .project/project.yaml
+            rmdir "$old_dir" 2>/dev/null && log_success "Removed empty $old_dir" || log_warn "$old_dir has remaining contents — review manually"
+        fi
     done
 
-    log_success "Updated .project/project.yaml"
-    log_success "Schema version: $project_schema → $current_schema"
+    # Handle .project/checkpoints (very old, no migration target)
+    if [[ -d ".project/checkpoints" ]]; then
+        if [[ -z "$(ls -A .project/checkpoints 2>/dev/null)" ]]; then
+            rmdir ".project/checkpoints"
+            log_success "Removed empty .project/checkpoints"
+            ((changes++))
+        else
+            log_warn ".project/checkpoints has contents — review manually"
+        fi
+    fi
+
+    # --- Step 4: Clean deprecated files ---
+    local deprecated_files=(
+        ".project/backlog.md"
+        ".project/session.yaml"
+        ".project/status.yaml"
+        ".project/status.md"
+        ".project/sessions/latest-summary.md"
+        ".project/archive/sessions/latest-summary.md"
+    )
+
+    for f in "${deprecated_files[@]}"; do
+        if [[ -f "$f" ]]; then
+            rm "$f"
+            log_success "Removed deprecated $f"
+            ((changes++))
+        fi
+    done
+
+    # --- Step 5: Fix .gitignore ---
+    local required_gitignore=(
+        ".project/archive/sessions/"
+        ".project/archive/contexts/"
+    )
+
+    for entry in "${required_gitignore[@]}"; do
+        if ! grep -qxF "$entry" .gitignore 2>/dev/null; then
+            echo "$entry" >> .gitignore
+            log_success "Added $entry to .gitignore"
+            ((changes++))
+        fi
+    done
+
+    local old_gitignore=(
+        ".project/sessions/"
+        ".project/session.yaml"
+        ".project/status.md"
+        ".project/backlog.md"
+    )
+
+    for entry in "${old_gitignore[@]}"; do
+        if grep -qxF "$entry" .gitignore 2>/dev/null; then
+            sed -i "\|^${entry}$|d" .gitignore
+            log_success "Removed old $entry from .gitignore"
+            ((changes++))
+        fi
+    done
+
+    # --- Step 6: Update templates ---
+    local template_src="$TOOLKIT_DIR/standards/templates/review-checklist.md"
+    local template_dst=".claude/templates/review-checklist.md"
+
+    if [[ -f "$template_src" ]]; then
+        if [[ ! -f "$template_dst" ]] || ! diff -q "$template_src" "$template_dst" &>/dev/null; then
+            cp "$template_src" "$template_dst"
+            log_success "Updated review-checklist.md"
+            ((changes++))
+        fi
+    fi
+
+    # --- Step 7: Ensure required keys in project.yaml ---
+    ensure_yaml_key() {
+        local key="$1"
+        local default="$2"
+        if ! grep -q "^${key}:" .project/project.yaml; then
+            echo "${key}: ${default}" >> .project/project.yaml
+            log_success "Added missing key: ${key}"
+            ((changes++))
+        fi
+    }
+
+    ensure_yaml_key "type" "pending"
+    ensure_yaml_key "name" "\"$project_name\""
+    ensure_yaml_key "service_name" "\"$project_name\""
+    ensure_yaml_key "created" "\"$(date +%Y-%m-%d)\""
+
+    # --- Step 8: Refresh command pointers ---
+    rm -f .claude/commands/*.md
+
+    local pointer_count=0
+    for cmd in "$TOOLKIT_DIR/standards/commands/pointers"/*.md; do
+        [[ ! -f "$cmd" ]] && continue
+        local cmd_name
+        cmd_name=$(basename "$cmd")
+        local cmd_title
+        cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
+        cat > ".claude/commands/$cmd_name" << EOF
+# $cmd_title
+
+See: $TOOLKIT_DIR/standards/commands/pointers/$cmd_name
+EOF
+        ((pointer_count++))
+    done
+
+    log_success "Refreshed $pointer_count command pointers"
+
+    # --- Step 9: Print report ---
     echo ""
-    echo "NEXT STEPS:"
-    echo "Review .project/project.yaml and adjust new fields for your project."
+    if [[ $changes -eq 0 ]]; then
+        log_success "Upgrade complete: $project_name"
+        echo "  All checks passed. Commands refreshed ($pointer_count files)."
+    else
+        log_success "Upgrade complete: $project_name"
+        echo "  $changes structural changes applied."
+        echo "  $pointer_count command pointers refreshed."
+        echo ""
+        echo "  Review changes: git diff"
+        echo "  Next: Run /upgrade-toolkit in Claude Code for content analysis"
+    fi
     echo ""
 }
 
@@ -326,7 +390,7 @@ cmd_update_schema() {
 # ============================================================
 case "${1:-help}" in
     init) shift; cmd_init "$@" ;;
-    update-schema) shift; cmd_update_schema "$@" ;;
+    upgrade) shift; cmd_upgrade "$@" ;;
     archive) log_error "Not yet implemented"; exit 1 ;;
     help|--help|-h) usage ;;
     *) log_error "Unknown command: $1"; usage; exit 1 ;;
