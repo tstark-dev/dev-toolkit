@@ -1,6 +1,6 @@
 # Observability Standard
 
-All dev-toolkit projects must implement structured logging and distributed tracing using OpenTelemetry.
+All projects must implement structured logging. Multi-service systems must also implement distributed tracing. There are no exceptions based on project age — if a code review finds a project not in compliance, it is flagged as HIGH severity with a recommendation to migrate.
 
 ## Purpose
 
@@ -18,11 +18,54 @@ All dev-toolkit projects must implement structured logging and distributed traci
 | Tempo | https://tempo.local.fbnapps.com | Distributed tracing |
 | Grafana | https://grafana.local.fbnapps.com | Visualization |
 
-All services run on machine_11 as Docker containers.
+All services run on m13 (aiws) as Docker containers.
 
 ---
 
-## OpenTelemetry Tracing
+## Compliance Tiers
+
+### Tier 1 — Structured Logging (all projects)
+
+All projects MUST implement:
+
+- structlog (Python) or pino (Node.js) with JSON output to stdout
+- All required fields: timestamp, level, message, service, environment
+- Trace-ready structlog processor (injects trace_id/span_id when OTel context exists — zero cost if no context present)
+- PII/secret sanitization
+- Appropriate log levels
+- No anti-patterns (see Anti-Patterns section)
+
+Dependency footprint: `structlog`, `opentelemetry-api` (context reading only — lightweight, no SDK)
+
+### Tier 2 — Distributed Tracing (multi-service systems)
+
+Projects that are part of a multi-service request pipeline MUST also implement:
+
+- Full OpenTelemetry SDK with Tempo export
+- Span creation for HTTP endpoints and significant operations
+- W3C Trace Context propagation on outgoing calls
+- Required span attributes: service.name, service.version, deployment.environment
+
+A project qualifies for Tier 2 when requests to or from it cross service boundaries as part of normal operation. Examples: PAO orchestrator, STT relay, HA command processor, foundry relay. Counter-examples: standalone web apps, dashboards, CLI tools, static sites.
+
+The project's `project.yaml` should declare its tier:
+
+```yaml
+observability:
+  tier: 1   # or 2
+```
+
+If undeclared, code review assumes Tier 1 and flags if the project appears to participate in cross-service communication without tracing.
+
+### Why Tier 2 isn't universal
+
+Tracing solves one specific problem: understanding requests that cross service boundaries. For PAO, a voice command touches the audio edge node, orchestrator, faster-whisper, vLLM, Kokoro TTS, and Home Assistant — tracing gives a single waterfall view. For a standalone service, structured logs with a request ID tell the full story. Adding OTel SDK, Tempo exporter, span instrumentation, and framework-specific packages to every project would be pure overhead for zero debugging benefit.
+
+The trace-ready processor in Tier 1 is the bridge: if a standalone service later gets pulled into a traced pipeline, or starts receiving requests from a traced system, the trace context flows through automatically with no code changes.
+
+---
+
+## OpenTelemetry Tracing (Tier 2 only)
 
 ### Overview
 
@@ -98,9 +141,8 @@ traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01
 
 ### Python Implementation
 
-**Dependencies:**
+**Dependencies (Tier 2 only — in addition to Tier 1):**
 ```
-opentelemetry-api
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
 opentelemetry-instrumentation-fastapi
@@ -153,29 +195,7 @@ with tracer.start_as_current_span("classify_intent") as span:
 
 ### Log-Trace Correlation
 
-Logs MUST include `trace_id` and `span_id` from the current OpenTelemetry context:
-
-```python
-from opentelemetry import trace
-
-def get_trace_context() -> dict:
-    span = trace.get_current_span()
-    ctx = span.get_span_context()
-    if ctx.is_valid:
-        return {
-            "trace_id": format(ctx.trace_id, "032x"),
-            "span_id": format(ctx.span_id, "016x"),
-        }
-    return {}
-```
-
-**structlog processor for automatic injection:**
-```python
-def add_trace_context(logger, method_name, event_dict):
-    ctx = get_trace_context()
-    event_dict.update(ctx)
-    return event_dict
-```
+Logs MUST include `trace_id` and `span_id` from the current OpenTelemetry context. This is handled automatically by the structlog processor described in the Language-Specific Implementations section. The same processor works for both Tier 1 (injects when context exists, no-op otherwise) and Tier 2 (always has context for request-scoped operations).
 
 ---
 
@@ -242,8 +262,9 @@ Include `filename`, `lineno`, and `func_name` for all log levels except `debug` 
 ### Trace Correlation
 
 For request-scoped operations:
-- Extract `trace_id` and `span_id` from OpenTelemetry context
-- Inject into all log entries automatically via structlog processor
+- The structlog trace-context processor injects `trace_id` and `span_id` automatically when an OTel context exists
+- Tier 1 projects include the processor but don't create contexts — injection happens passively when called from a traced system
+- Tier 2 projects create contexts actively and always have trace correlation for request-scoped logs
 - Use 32-character hex format for trace_id (OpenTelemetry standard)
 - Use 16-character hex format for span_id (OpenTelemetry standard)
 
@@ -289,6 +310,23 @@ Use standard log levels consistently:
 | `warning` | Warning conditions that don't prevent operation | Deprecated feature used, retry attempt, fallback triggered |
 | `error` | Error conditions that prevent operation | Failed authentication, database connection error, handler crash |
 | `critical` | Critical failures requiring immediate attention | Service unable to start, all retries exhausted, data corruption |
+
+---
+
+## Anti-Patterns
+
+Code review will flag these as issues:
+
+- **Using `print()` instead of structured logger** — all output must go through structlog/pino
+- **f-string log messages** — use structured fields instead: `logger.info("User action", user_id=user_id)` not `logger.info(f"User {user_id} performed action")`
+- **Logging full request/response bodies** — PII risk and volume; log summary fields instead
+- **Catching and logging exceptions without re-raising or handling** — swallowed errors hide bugs
+- **Hardcoded log level** — read from environment config, not a constant in code
+- **`logging.basicConfig()` alongside structlog** — conflicts with structlog's configuration
+- **Nested JSON objects in log fields** — breaks Loki indexing; flatten to dot-notation keys
+- **Logging at `info` level inside tight loops** — use `debug` or sample
+- **Manual trace ID generation** — use OpenTelemetry context, not UUID or random strings
+- **Logging secrets, tokens, or API keys** — even in debug level, even "temporarily"
 
 ---
 
@@ -390,26 +428,64 @@ When logging exceptions:
 - Automatic trace context injection
 - Auto-instrumentation for FastAPI, httpx, etc.
 
-**Dependencies:**
+**Tier 1 Dependencies (all projects):**
 ```
-# Logging
 structlog
-
-# OpenTelemetry core
 opentelemetry-api
+```
+
+**Tier 2 Dependencies (add for multi-service systems):**
+```
 opentelemetry-sdk
-
-# Exporters
 opentelemetry-exporter-otlp-proto-http
-
-# Auto-instrumentation
 opentelemetry-instrumentation-fastapi
 opentelemetry-instrumentation-httpx
 opentelemetry-instrumentation-logging
 ```
 
-**Complete initialization:**
+**Complete Tier 1 initialization (all projects):**
 ```python
+import logging
+import structlog
+from opentelemetry import trace
+
+def get_trace_context(logger, method_name, event_dict):
+    """Structlog processor to inject trace context when available.
+    Zero cost if no OTel context exists (Tier 1 passive mode).
+    """
+    span = trace.get_current_span()
+    ctx = span.get_span_context()
+    if ctx.is_valid:
+        event_dict["trace_id"] = format(ctx.trace_id, "032x")
+        event_dict["span_id"] = format(ctx.span_id, "016x")
+    return event_dict
+
+def configure_logging(
+    service_name: str,
+    environment: str,
+):
+    """Configure structured logging. Call at application startup."""
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            get_trace_context,
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
+        context_class=dict,
+        logger_factory=structlog.PrintLoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+def get_logger(name: str):
+    return structlog.get_logger(name)
+```
+
+**Complete Tier 2 initialization (adds tracing to Tier 1):**
+```python
+import logging
 import structlog
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -455,7 +531,7 @@ def configure_observability(
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso", utc=True),
-            get_trace_context,  # Inject trace_id and span_id
+            get_trace_context,
             structlog.processors.JSONRenderer(),
         ],
         wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
@@ -473,13 +549,13 @@ def get_tracer(name: str):
 
 **Usage:**
 ```python
-# Initialize once at startup
-configure_observability(
-    service_name="pao",
-    environment="prod",
-)
+# Tier 1: logging only
+configure_logging(service_name="spending-sentinel", environment="prod")
+logger = get_logger(__name__)
+logger.info("Request received", path="/api/transactions")
 
-# Get logger and tracer
+# Tier 2: logging + tracing
+configure_observability(service_name="pao", environment="prod")
 logger = get_logger(__name__)
 tracer = get_tracer(__name__)
 
@@ -526,7 +602,7 @@ with tracer.start_as_current_span("process_audio") as span:
 5. Verify context binding propagates fields
 6. Verify trace_id and span_id present when in trace context
 
-**Tracing:**
+**Tracing (Tier 2 only):**
 1. Verify spans created for HTTP endpoints
 2. Verify span attributes set correctly
 3. Verify trace context propagated to downstream calls
@@ -576,37 +652,40 @@ def test_span_attributes():
 
 ### Migrating Existing Projects
 
-1. **Install dependencies**
+1. **Install Tier 1 dependencies**
    ```bash
-   pip install structlog opentelemetry-api opentelemetry-sdk \
-     opentelemetry-exporter-otlp-proto-http \
-     opentelemetry-instrumentation-fastapi \
-     opentelemetry-instrumentation-httpx
+   pip install structlog opentelemetry-api
    ```
 
-2. **Add observability configuration**
-   - Create `config/observability.py` with `configure_observability()` function
+2. **Add logging configuration**
+   - Create `config/observability.py` with `configure_logging()` function
    - Call at application startup before creating FastAPI app
-   - Set environment variables for OTEL configuration
+   - Set `ENVIRONMENT` variable in deployment config
 
 3. **Update log statements**
-   - Replace old logger with structlog
-   - Remove manual trace_id generation (now automatic from OpenTelemetry)
+   - Replace `print()` with structlog logger
+   - Replace `logging.getLogger()` with `structlog.get_logger()`
+   - Remove `logging.basicConfig()` calls
+   - Use structured fields instead of f-strings:
+     - Before: `logger.info(f"User {user_id} logged in")`
+     - After: `logger.info("User logged in", user_id=user_id)`
    - Rename fields to match standard:
      - `log_level` → `level`
      - `event` → `message`
      - `request_id` → `trace_id` (now 32-char hex, not UUID)
 
-4. **Add custom spans for important operations**
-   - Wrap significant processing blocks with spans
-   - Add meaningful attributes to spans
-   - Use consistent naming conventions
+4. **If Tier 2 applies — add tracing**
+   - Install additional dependencies: `opentelemetry-sdk`, exporters, instrumentors
+   - Switch from `configure_logging()` to `configure_observability()`
+   - Add custom spans for significant processing blocks
+   - Add `observability.tier: 2` to `project.yaml`
+   - Set OTEL environment variables in deployment config
 
 5. **Update tests**
-   - Add tests for trace context in logs
-   - Add tests for span creation and attributes
+   - Add tests for required fields in log output
+   - Add tests for trace context in logs (Tier 2)
 
-6. **Configure Grafana**
+6. **Configure Grafana (Tier 2)**
    - Add Tempo as data source
    - Configure Loki derived field to link trace_id → Tempo
    - Create dashboards with log-trace correlation
@@ -616,12 +695,14 @@ def test_span_attributes():
 Add to deployment configuration:
 
 ```bash
-# Required
-OTEL_SERVICE_NAME=my-service
-OTEL_EXPORTER_OTLP_ENDPOINT=https://tempo.local.fbnapps.com
+# Required (all projects)
 ENVIRONMENT=prod
 
-# Optional
+# Required (Tier 2 only)
+OTEL_SERVICE_NAME=my-service
+OTEL_EXPORTER_OTLP_ENDPOINT=https://tempo.local.fbnapps.com
+
+# Optional (Tier 2)
 OTEL_TRACES_SAMPLER=always_on
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
@@ -650,13 +731,3 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 - [Structured Logging Best Practices (Uptrace)](https://uptrace.dev/glossary/structured-logging)
 - [JSON Logging Guide (Dash0)](https://www.dash0.com/guides/json-logging)
 - [structlog Documentation](https://www.structlog.org/)
-
----
-
-## Compliance
-
-Projects created with `dev init` after 2026-02-05 MUST implement the full observability standard (logging + tracing).
-
-Projects created between 2026-01-25 and 2026-02-05 MUST implement structured logging; tracing is recommended.
-
-Existing projects SHOULD migrate when convenient.

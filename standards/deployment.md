@@ -11,11 +11,11 @@ Every deployable project includes a `deploy` script at the project root. This sc
 | Argument | Required | Description |
 |----------|----------|-------------|
 | `local` | Yes (one of three) | Run directly without containerization |
-| `dev` | Yes (one of three) | Deploy container to dev environment (always 192.168.1.12) |
-| `prod` | Yes (one of three) | Deploy container to prod environment (.11 or .12 per project) |
-| `--no-build` | No | Skip image build; sync config and restart only (ignored for `local`) |
+| `dev` | Yes (one of three) | Deploy container for in-progress feature testing alongside an existing prod |
+| `prod` | Yes (one of three) | Deploy container to homelab as the live instance |
+| `--no-build` | No | Skip image build; restart only (ignored for `local`) |
 | `stop` | No | Stop the container(s) without removing them |
-| `clean` | No | Stop and remove the container(s) |
+| `clean` | No | Stop and remove the container(s) and remove Traefik rules |
 
 Projects that don't implement all three modes should accept all values but stub unused ones with a helpful message and `exit 1`.
 
@@ -28,15 +28,17 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- Project-specific config ---
-PROD_HOST="tyler@192.168.1.11"     # or 192.168.1.12 for GPU-dependent services
 IMAGE_NAME="<service>:latest"
 SERVICE_NAME="<service>"
+TRAEFIK_RULES="/srv/homelab/infrastructure/data/traefik/rules"
+PROD_HOST="<service>.local.fbnapps.com"
+DEV_HOST="<service>-dev.local.fbnapps.com"
 
-# Standalone compose: project owns its compose file
-PROD_DIR="/opt/mycloud/docker/<service>"
+# Stack-level compose: service lives in a shared stack compose file
+HOMELAB_STACK="/srv/homelab/<stack>"
 
-# Shared compose: service defined in host's main compose file
-# PROD_COMPOSE_DIR="/opt/mycloud/docker"
+# Project dir: service owns its compose file inside the stack
+# HOMELAB_DIR="/srv/homelab/<stack>/<projname>"
 
 usage() {
     echo "Usage: ./deploy <local|dev|prod> [--no-build|stop|clean]"
@@ -50,35 +52,95 @@ fi
 ENV="$1"
 ACTION="$2"
 
+_sync_homelab() {
+    mkdir -p "$HOMELAB_DIR"
+    cp "$SCRIPT_DIR/deployments/prod/docker-compose.yml" "$HOMELAB_DIR/docker-compose.yml"
+    if [ -f "$SCRIPT_DIR/deployments/prod/.env.prod" ]; then
+        cp "$SCRIPT_DIR/deployments/prod/.env.prod" "$HOMELAB_DIR/.env.prod"
+    fi
+}
+
+_sync_traefik() {
+    # $1 = "prod" or "dev" — determines which traefik file to sync
+    # prod-only file contains prod router only
+    # dev file contains both prod + dev routers
+    local env="$1"
+    cp "$SCRIPT_DIR/deployments/$env/traefik.yml" "$TRAEFIK_RULES/$SERVICE_NAME.yml"
+}
+
+_remove_traefik() {
+    rm -f "$TRAEFIK_RULES/$SERVICE_NAME.yml"
+}
+
+_health_check() {
+    local url="$1"
+    echo "Verifying deployment..."
+    sleep 3
+    STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$url")
+    if [ "$STATUS" = "200" ]; then
+        echo "Health check passed"
+    else
+        echo "WARNING: Health check returned $STATUS"
+    fi
+}
+
 case "$ENV" in
     local)
         # Run directly, no container
+        # Example: exec uvicorn src.main:app --host 0.0.0.0 --port 9000 --reload
         # Example: exec python run_web.py
         # Example: exec npm run dev
         ;;
     dev)
         case "$ACTION" in
             stop)
-                docker compose -f docker-compose.dev.yml stop
+                docker compose -f "$HOMELAB_DIR/docker-compose.dev.yml" stop "$SERVICE_NAME"
                 ;;
             clean)
-                docker compose -f docker-compose.dev.yml down
+                docker compose -f "$HOMELAB_DIR/docker-compose.dev.yml" down "$SERVICE_NAME"
+                # Revert traefik to prod-only rules
+                _sync_traefik prod
+                ;;
+            --no-build)
+                _sync_homelab
+                _sync_traefik dev
+                docker compose -f "$HOMELAB_DIR/docker-compose.dev.yml" up -d "$SERVICE_NAME"
+                _health_check "https://$DEV_HOST/health"
+                echo "Logs: docker compose -f $HOMELAB_DIR/docker-compose.dev.yml logs -f $SERVICE_NAME"
                 ;;
             *)
-                # Container deploy to 192.168.1.12 (local machine)
+                docker build -t "$IMAGE_NAME" "$SCRIPT_DIR"
+                _sync_homelab
+                _sync_traefik dev
+                docker compose -f "$HOMELAB_DIR/docker-compose.dev.yml" up -d "$SERVICE_NAME"
+                _health_check "https://$DEV_HOST/health"
+                echo "Logs: docker compose -f $HOMELAB_DIR/docker-compose.dev.yml logs -f $SERVICE_NAME"
                 ;;
         esac
         ;;
     prod)
         case "$ACTION" in
             stop)
-                ssh "$PROD_HOST" "cd $PROD_DIR && docker compose stop"
+                docker compose -f "$HOMELAB_DIR/docker-compose.yml" stop "$SERVICE_NAME"
                 ;;
             clean)
-                ssh "$PROD_HOST" "cd $PROD_DIR && docker compose down"
+                docker compose -f "$HOMELAB_DIR/docker-compose.yml" down "$SERVICE_NAME"
+                _remove_traefik
+                ;;
+            --no-build)
+                _sync_homelab
+                _sync_traefik prod
+                docker compose -f "$HOMELAB_DIR/docker-compose.yml" up -d "$SERVICE_NAME"
+                _health_check "https://$PROD_HOST/health"
+                echo "Logs: docker compose -f $HOMELAB_DIR/docker-compose.yml logs -f $SERVICE_NAME"
                 ;;
             *)
-                # Container deploy to prod host
+                docker build -t "$IMAGE_NAME" "$SCRIPT_DIR"
+                _sync_homelab
+                _sync_traefik prod
+                docker compose -f "$HOMELAB_DIR/docker-compose.yml" up -d "$SERVICE_NAME"
+                _health_check "https://$PROD_HOST/health"
+                echo "Logs: docker compose -f $HOMELAB_DIR/docker-compose.yml logs -f $SERVICE_NAME"
                 ;;
         esac
         ;;
@@ -94,117 +156,245 @@ esac
 
 ### `local` — Direct Execution
 
-Runs the project directly on the current machine without containerization. Intended for active development — edit code, refresh, see changes.
+Runs the project directly on the current machine without containerization. Intended for debugging and rapid iteration — edit code, restart, see changes immediately.
 
 - Should `exec` the process so Ctrl+C works naturally
 - No Docker involved
-- Example: `exec python run_web.py`, `exec npm run dev`
-- `--no-build` is ignored
+- Example: `exec uvicorn src.main:app --reload`, `exec python run_web.py`, `exec npm run dev`
+- `--no-build`, `stop`, and `clean` are ignored
 
-### `dev` — Container on Machine 12
+### `dev` — Container for Feature Testing
 
-Builds and runs a containerized version on 192.168.1.12 (the dev/GPU workstation). Since dev always targets the local machine, no SSH or image transfer is needed.
+Only used when a `prod` instance is already running and new features need container testing before promotion. If there is no prod yet, there is no dev.
 
 Deploy flow:
 1. `docker build -t $IMAGE_NAME .` (skip if `--no-build`)
-2. `docker compose -f docker-compose.dev.yml up -d` (or `docker run`)
-3. Print access URL / log command
+2. Sync homelab compose + env files
+3. Sync Traefik rules file (prod + dev routers)
+4. `docker compose up -d $SERVICE_NAME`
+5. Health check via Traefik URL + print log command
+
+`clean` tears down the dev container and reverts the Traefik rules file to prod-only.
 
 Key characteristics:
-- Everything runs locally — no SSH, no `docker save`, no `scp`
-- Uses a dev-specific compose file (`docker-compose.dev.yml`) or inline `docker run`
-- Ports, volumes, and env vars are defined in the compose file or script
-- `--no-build` skips the build step, uses the cached image, and just restarts
+- Uses a dev-specific compose file with different container name/env to avoid colliding with prod
+- `--no-build` skips build, uses cached image, and just restarts
 
-### `prod` — Container on Production Host
+### `prod` — Live Homelab Instance
 
-Builds locally and deploys to the production host. The target machine is project-specific:
+Builds the image and deploys it into the homelab. Everything runs locally — no SSH, no image transfer.
 
-| Target | When |
-|--------|------|
-| 192.168.1.11 | Default — main Docker host |
-| 192.168.1.12 | Services requiring GPU access |
+Deploy flow:
+1. `docker build -t $IMAGE_NAME .` (skip if `--no-build`)
+2. Sync homelab compose + env files
+3. Sync Traefik rules file (prod router only)
+4. `docker compose up -d $SERVICE_NAME`
+5. Health check via Traefik URL + print log command
+
+`clean` tears down the container and removes the Traefik rules file entirely.
 
 ---
 
-## Deployment Models
+## Homelab Structure
 
-### Standalone Compose
+Running services live under `/srv/homelab/<stack>/`. A stack maps to a Portainer stack and has its own `docker-compose.yml`.
 
-The project owns its compose file and deploys it to a dedicated directory on the target host. Used when the service has its own env files, volumes, or multi-container setup.
+Two patterns:
 
-Directory structure:
+### Stack-Level Compose
 
-```
-project/
-├── deploy
-├── Dockerfile
-└── deployments/
-    └── prod/
-        ├── docker-compose.yml
-        ├── .env.prod
-        └── *.env.prod          # service-specific env files
-```
-
-Prod deploy flow:
-1. `docker build` locally
-2. `scp` compose file + env files to `PROD_HOST:PROD_DIR/`
-3. `docker save | ssh docker load` to transfer image
-4. `ssh "cd $PROD_DIR && docker compose up -d --remove-orphans"`
-
-### Shared Compose
-
-The service is defined in the host's main `docker-compose.yml` (e.g., `/opt/mycloud/docker/docker-compose.yml`). No compose file or env files to sync — only the image changes.
-
-Directory structure:
+Multiple services share one compose file. Data lives under the stack's `data/` dir.
 
 ```
-project/
-├── deploy
-└── Dockerfile
+/srv/homelab/<stack>/
+├── docker-compose.yml      # all services in this stack
+├── .env                    # shared env vars
+└── data/
+    ├── <appname>/          # per-app data
+    └── <appname>/
 ```
 
-Prod deploy flow:
-1. `docker build` locally
-2. `docker save | ssh docker load` to transfer image
-3. `ssh "cd $PROD_COMPOSE_DIR && docker compose up -d $SERVICE_NAME"`
+Deploy variable: `HOMELAB_STACK="/srv/homelab/<stack>"`
+Deploy command: `docker compose -f $HOMELAB_STACK/docker-compose.yml up -d $SERVICE_NAME`
 
-Key differences from standalone:
-- No `scp` step (nothing to sync)
-- No `--remove-orphans` (shared compose, don't touch other services)
-- Target a specific `$SERVICE_NAME` in the `up` command
+### Project Dir
+
+A service (or tightly-coupled multi-container group) owns its own dir and compose file within a stack.
+
+```
+/srv/homelab/<stack>/
+└── <projname>/
+    ├── docker-compose.yml
+    ├── .env.prod
+    └── data/
+```
+
+Deploy variable: `HOMELAB_DIR="/srv/homelab/<stack>/<projname>"`
+Deploy command: `docker compose -f $HOMELAB_DIR/docker-compose.yml up -d`
+
+Use the project dir pattern when:
+- The service has its own env file(s) or persistent data
+- Multiple containers form a cohesive unit (e.g., app + relay + supporting service)
+- Adding to the stack-level compose would make it unwieldy
+
+---
+
+## Traefik Rules
+
+All Traefik rules live in `/srv/homelab/infrastructure/data/traefik/rules/`. One file per service: `<service>.yml`. Traefik hot-reloads this directory — no restart needed.
+
+### Hostnames
+
+| Environment | Hostname pattern |
+|-------------|-----------------|
+| prod | `<app>.local.fbnapps.com` |
+| dev | `<app>-dev.local.fbnapps.com` |
+
+### Rules File Management
+
+The deploy script is the source of truth for Traefik rules. Rules files are source-controlled in the project under `deployments/`:
+
+```
+deployments/
+├── prod/
+│   ├── docker-compose.yml
+│   ├── .env.prod
+│   └── traefik.yml         # prod router only
+└── dev/
+    └── traefik.yml         # prod + dev routers
+```
+
+- `./deploy prod` → syncs `deployments/prod/traefik.yml` (prod router only)
+- `./deploy dev` → syncs `deployments/dev/traefik.yml` (both routers)
+- `./deploy prod clean` → removes the rules file entirely
+- `./deploy dev clean` → reverts to `deployments/prod/traefik.yml` (prod router only)
+
+**Never add invalid routes.** Only the routers for actively running containers should be present in the rules file at any time.
+
+### No Exposed Ports
+
+Services on the `proxy` network must **not** expose ports directly to the host. Traefik routes to the container by name and internal port:
+
+```yaml
+# traefik.yml
+services:
+  <service>-svc:
+    loadBalancer:
+      servers:
+        - url: "http://<container-name>:<port>"
+```
+
+```yaml
+# docker-compose.yml — no ports: section
+services:
+  <service>:
+    networks:
+      - proxy
+```
+
+### Health Check via Traefik
+
+Post-deploy health checks must use the Traefik URL, not `localhost:<port>`. Services don't expose ports to the host, so `localhost` won't reach them. The health check tests the full routing path — Traefik resolution, TLS termination, container connectivity — which is what you actually want to verify.
+
+```bash
+_health_check "https://<app>.local.fbnapps.com/health"        # prod
+_health_check "https://<app>-dev.local.fbnapps.com/health"     # dev
+```
 
 ---
 
 ## `--no-build` Flag
 
-Skips image build and transfer. Useful for config-only changes or restarting a service.
+Skips image build. Useful for config-only changes or restarting a service.
 
 | Mode | `--no-build` behavior |
 |------|----------------------|
-| Standalone | Skip build/transfer, still `scp` config files, then `docker compose up -d --remove-orphans` |
-| Shared | Skip build/transfer, then `docker compose up -d $SERVICE_NAME` |
-| Dev | Skip build, use cached image, `docker compose up -d` |
+| Stack-level compose | Skip build, sync config + traefik, `docker compose up -d $SERVICE_NAME` |
+| Project dir | Skip build, sync config + traefik, `docker compose up -d` |
+| Dev | Skip build, sync config + traefik, `docker compose up -d` |
 | Local | Ignored |
 
-**Note:** Always use `docker compose up -d`, not `docker compose restart`. `up -d` re-reads the compose file and recreates containers if config changed. `restart` only stops/starts the existing container without picking up changes.
+**Note:** Always use `docker compose up -d`, not `docker compose restart`. `up -d` re-reads the compose file and recreates the container if config changed. `restart` only stops/starts the existing container without picking up changes.
 
 ---
 
 ## `stop` and `clean` Actions
 
-Lifecycle management for running containers. Passed as the second argument after the environment.
-
 | Action | Command | Effect |
 |--------|---------|--------|
-| `stop` | `docker compose stop` | Stop container(s), preserve state |
-| `clean` | `docker compose down` | Stop and remove container(s) |
+| `stop` | `docker compose stop [service]` | Stop container(s), preserve state, leave Traefik rules in place |
+| `clean` | `docker compose down [service]` + traefik cleanup | Stop and remove container(s), update or remove Traefik rules |
 
-- `stop` is useful for temporarily pausing a service without losing the container
-- `clean` removes the container entirely — next deploy creates a fresh one
-- Both actions work for `dev` and `prod` environments
-- `local` mode ignores these (no container to manage)
-- For shared compose prod deployments, target the specific service: `docker compose stop $SERVICE_NAME`
+- `stop` — container paused, Traefik route still exists (requests will fail until restarted)
+- `clean` on prod — container removed, Traefik rules file deleted
+- `clean` on dev — container removed, Traefik rules file reverted to prod-only
+- `local` ignores both
+
+---
+
+## Environment Files and Secrets
+
+Secrets and environment-specific config are never committed to the repo. The pattern:
+
+```
+project/
+├── .env.example     # committed — all keys with empty/placeholder values
+├── .env.prod        # gitignored — real prod secrets
+├── .env.dev         # gitignored — real dev secrets (only if dev target exists)
+└── .gitignore       # must include .env.prod, .env.dev
+```
+
+`deployments/` never contains real secrets. The compose files in `deployments/` reference `.env.prod` by filename only — the actual file is sourced from the project root by the deploy script.
+
+### Syncing Env Files
+
+Behavior depends on the homelab pattern:
+
+**Project dir** (`homelab/<stack>/<proj>/`) — owns its own env file. Deploy script overwrites it directly:
+
+```bash
+cp "$SCRIPT_DIR/.env.prod" "$HOMELAB_DIR/.env.prod"
+```
+
+**Stack-level** (`homelab/<stack>/`) — shared `.env` contains vars for all services in the stack. Deploy script must merge, not overwrite:
+
+1. Read each `KEY=VALUE` from the project's `.env.prod`
+2. If `KEY` already exists in the shared env file — update its value in place
+3. If `KEY` does not exist — append it
+
+On `clean`, remove only that service's keys from the shared env file.
+
+Example merge logic:
+
+```bash
+_merge_env() {
+    local src="$SCRIPT_DIR/.env.prod"
+    local dst="$HOMELAB_STACK/.env"
+    touch "$dst"
+    while IFS='=' read -r key value; do
+        [[ "$key" =~ ^#.*$ || -z "$key" ]] && continue
+        if grep -q "^${key}=" "$dst"; then
+            sed -i "s|^${key}=.*|${key}=${value}|" "$dst"
+        else
+            echo "${key}=${value}" >> "$dst"
+        fi
+    done < "$src"
+}
+```
+
+### .env.example
+
+Keep `.env.example` up to date with every key the service needs. It is the contract for anyone setting up the project:
+
+```bash
+# Foundry Relay
+RELAY_BASE_URL=http://foundry-relay:3010
+RELAY_API_KEY=
+
+# vLLM
+VLLM_BASE_URL=https://vllm.local.fbnapps.com/v1
+VLLM_MODEL=/models/Qwen3-14B-AWQ
+```
 
 ---
 
@@ -212,7 +402,7 @@ Lifecycle management for running containers. Passed as the second argument after
 
 Deploy scripts may read deployment config from `.project/project.yaml`. Use stdlib Python only — **do not require pyyaml or any third-party package**.
 
-Rather than a general YAML parser, extract only the known keys you need using regex. This is honest about what it's doing and has no hidden failure modes from structural assumptions:
+Extract only the known keys you need using regex:
 
 ```bash
 eval "$(python3 - <<'PYEOF'
@@ -227,10 +417,8 @@ def get(pattern):
         sys.exit(1)
     return m.group(1).strip('"\'')
 
-print('PROD_PORT='      + get(r'^\s+prod_port:\s+(\S+)'))
-print('DEV_PORT='       + get(r'^\s+dev_port:\s+(\S+)'))
 print('CONTAINER_PORT=' + get(r'^\s+container_port:\s+(\S+)'))
-print('PROD_TARGET='    + get(r'^\s+target:\s+(\S+)'))
+print('DEV_PORT='       + get(r'^\s+port:\s+(\S+)'))
 PYEOF
 )"
 ```
@@ -242,44 +430,36 @@ PYEOF
 
 ---
 
-## SSH Remote Commands
-
-`set -e` catches local failures, but remote commands need care. Always chain remote commands with `&&` so failures propagate:
-
-```bash
-# Good — if cd fails, docker compose never runs
-ssh "$PROD_HOST" "cd $PROD_DIR && docker compose up -d"
-
-# Bad — cd failure is swallowed, docker compose runs in wrong directory
-ssh "$PROD_HOST" "cd $PROD_DIR; docker compose up -d"
-```
-
-The exit code of the last command in the SSH string is what `set -e` sees. Keep the critical command last.
-
----
-
-## Post-Deploy Verification (Recommended)
-
-For services with an HTTP endpoint, add a health check after deploy:
-
-```bash
-echo "Verifying deployment..."
-sleep 3
-STATUS=$(curl -s -o /dev/null -w '%{http_code}' "http://$PROD_HOST:<port>/health")
-if [ "$STATUS" = "200" ]; then
-    echo "Health check passed"
-else
-    echo "WARNING: Health check returned $STATUS"
-fi
-```
-
-This is optional but recommended. Not all services expose HTTP endpoints.
-
----
-
 ## Rollback
 
 No automated rollback mechanism. To roll back: check out the previous commit, run `./deploy prod`.
+
+---
+
+## Compliance Checklist
+
+A conformant deploy script MUST:
+
+- Be named `deploy` (no extension) at project root, and be executable (`chmod +x`)
+- Use `set -e` to fail fast
+- Derive `SCRIPT_DIR` from `"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"`
+- Accept `local|dev|prod` as first argument
+- Accept `--no-build`, `stop`, `clean` as second argument
+- Stub unimplemented modes with a message and `exit 1`
+- Use `docker compose up -d` (never `docker compose restart`)
+- Not expose ports in homelab compose files (Traefik handles routing)
+- Source-control Traefik rules under `deployments/`
+- Have `.env.example` committed with all required keys
+- Gitignore `.env.prod` and `.env.dev`
+- Print log command after successful deploy
+- Pass `shellcheck` with no warnings
+
+SHOULD:
+
+- Include a health check after deploy (via Traefik URL)
+- Use `exec` for `local` mode
+- Sync Traefik rules appropriately for dev (both routers) vs prod (prod only)
+- Clean up Traefik rules on `clean`
 
 ---
 
@@ -287,8 +467,12 @@ No automated rollback mechanism. To roll back: check out the previous commit, ru
 
 - Script is named `deploy` (no extension), lives at project root, and is executable (`chmod +x`)
 - Always use `set -e` to fail fast
-- Derive `SCRIPT_DIR` from script location for portable paths
-- Image transfer uses `docker save | ssh docker load` (no registry)
-- Print log command at the end: `echo "Logs: ssh $PROD_HOST 'cd $DIR && docker compose logs -f'"`
+- Derive `SCRIPT_DIR` from `"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"` for portable paths
+- No SSH, no `docker save | ssh docker load`, no `scp` — everything is local
+- No `ports:` in homelab compose files — Traefik handles all routing
+- Traefik rules are source-controlled in the project, synced by the deploy script
+- Health checks use Traefik URLs, not localhost
+- Print log command at the end of every deploy
 - `local` mode uses `exec` to replace the shell process
 - Unused modes exit with a message and `exit 1`, not silently
+- Deploy scripts should pass `shellcheck` with no warnings
