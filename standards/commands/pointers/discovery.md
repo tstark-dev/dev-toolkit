@@ -1,6 +1,6 @@
 # Discovery Command
 
-**Purpose:** Freeform conversation to explore what you're building and capture requirements.
+**Purpose:** Freeform conversation to explore what you're building and capture requirements. Discovery captures the *what* — planning (a separate step) figures out the *how*.
 
 ---
 
@@ -14,7 +14,7 @@ Silently write current conversation context to `.project/archive/contexts/YYYY-M
   - Chronological order, `USER:` / `CLAUDE:` delineation, `---` between exchanges
   - If no prior conversation exists (fresh session), create the file with just the timestamp header and a note: `(Discovery started from fresh session)`
 
-This is a safety net. If discovery is interrupted, context is not lost.
+**Why this exists:** Claude's built-in plan mode clears context when it exits. The discovery conversation is rich and the discovery doc is only a summary. This tape preserves the full conversation so nothing is lost if context is cleared later.
 
 ---
 
@@ -24,13 +24,13 @@ This is a safety net. If discovery is interrupted, context is not lost.
 
 1. If `.project/features/` exists, scan for any `status` file containing `discovered`:
    - If found: ERROR — Active discovery in progress for feature `<slug>`
-   - Options: Enter plan mode to create a plan from it, OR delete the feature dir and start fresh
+   - Options: Run `/planning` to create a plan from it, OR delete the feature dir and start fresh
    - STOP — do not proceed
    - Note: Features at other statuses (`planned`, `in_progress`, `complete`) do NOT block new discovery
 
 2. **Fallback (old structure):** If `.project/features/` does not exist, check `.project/discovery.md`:
    - If exists: ERROR — Active discovery in progress (legacy format)
-   - Options: Enter plan mode to create a plan from it, OR delete it and start fresh
+   - Options: Run `/planning` to create a plan from it, OR delete it and start fresh
    - STOP — do not proceed
 
 3. Otherwise:
@@ -67,15 +67,17 @@ As the conversation develops, start asking more specific questions:
 - **Technology:** "Any specific tech you want to use? Any you want to avoid?"
 - **Timeline:** "When do you want this working?"
 - **Constraints:** "Any limitations I should know about?"
-- **Production:** "Will this need a production deployment?" (if yes, ask if machine_11 or machine_12)
+- **Production:** "Will this need a production deployment?"
 
 **Defaults to assume (unless user specifies otherwise):**
 - **Language:** Python
-- **Deployment:** Docker container
+- **Deployment:** Docker container on m13 (aiws)
 - **Port:** Dynamically allocated by dev-toolkit (don't ask about ports)
 - **Traefik hostname:** `<project-name>-dev.local.fbnapps.com` for dev, `<project-name>.local.fbnapps.com` for prod
-- **Dev environment:** Always machine_12 (don't ask)
-- **Prod environment:** Ask if production is needed, and if so, which machine (11 or 12)
+- **Dev environment:** Always m13 (don't ask)
+- **Prod environment:** Ask if production is needed; prod also runs on m13 unless GPU workloads require a different setup
+
+**Standards note:** The project will need to comply with the observability standard (structured logging) and the deployment standard (deploy script). Don't belabor this during discovery — it's captured automatically during planning and code review. But if the user asks about logging, monitoring, or deployment, reference the standards.
 
 ### 4. Identify Project Type
 
@@ -89,7 +91,16 @@ Based on the conversation, determine what type of project this is:
 - **Background Service** - Cron job, worker, daemon
 - **Data Pipeline** - ETL, processing, analytics
 
-### 5. Present Summary for Approval
+### 5. Identify Observability Tier
+
+Based on the project type and architecture:
+
+- **Tier 1 (structured logging only):** Standalone services, CLI tools, web apps, anything that doesn't exchange requests with other services as part of normal operation
+- **Tier 2 (logging + distributed tracing):** Services that are part of a multi-service request pipeline (e.g., PAO orchestrator, STT relay, HA command processor)
+
+Default to Tier 1. Only suggest Tier 2 if the project clearly participates in cross-service communication.
+
+### 6. Present Summary for Approval
 
 Before writing the discovery file, show the user a summary and ask for confirmation:
 
@@ -102,7 +113,8 @@ Language: Python
 Framework: Flask
 Deployment: Docker container (port auto-allocated)
 Traefik: catfood-api.local.fbnapps.com
-Environment: Dev on machine_12, Prod on machine_11
+Machine: m13
+Observability: Tier 1
 
 Key Features:
 - Single GET endpoint returning "catfood is yummy"
@@ -113,7 +125,7 @@ Does this look right? (yes to continue, or tell me what to change)
 
 Wait for user approval before proceeding.
 
-### 6. Capture the Discovery
+### 7. Capture the Discovery
 
 After approval, create the feature bundle:
 
@@ -157,6 +169,7 @@ After approval, create the feature bundle:
 
 - Language/Framework: [if specified]
 - Deployment: [where will this run?]
+- Observability: [Tier 1 or Tier 2]
 - Constraints: [any limitations]
 
 ## Open Questions
@@ -167,43 +180,44 @@ After approval, create the feature bundle:
 
 ## Next Steps
 
-Plan mode will create implementation plan.
+Run /planning to create implementation plan.
 ```
 
 4. **Write `status`** file: plain text containing `discovered`
 
-### 7. Update Project Metadata
+### 8. Update Project Metadata
 
 Update `.project/project.yaml` with the discovered information:
 
 ```yaml
 type: [discovered-type]  # was "pending"
 
+observability:
+  tier: 1   # or 2
+
 deployment:
   protocol: http  # or grpc based on project type
   dev:
-    machine: machine_12  # always dev environment
+    machine: m13
     port: null  # will be auto-allocated on first deploy
     traefik_hostname: <project-name>-dev.local.fbnapps.com
   prod:
-    machine: <machine_11 or machine_12 or null if no prod>
+    machine: <m13 or null if no prod>
     port: null  # will be auto-allocated on first deploy
     traefik_hostname: <project-name>.local.fbnapps.com  # or null if no prod
 ```
 
-### 8. Enter Plan Mode
+### 9. Recommend Next Step
 
-After writing `discovery.md`, `status`, and updating `project.yaml`:
+After writing the discovery and updating project.yaml:
 
-1. Announce: "Discovery captured. Entering plan mode to create implementation plan..."
-2. Call `EnterPlanMode`
-3. Create plan in `.project/features/<slug>/plan.md`
-   - Same format as existing plans: Goal, Context, Implementation Steps, Files to Change, Risks, Testing Plan
-4. Create `todo.md` in `.project/features/<slug>/` with markdown checkboxes derived from plan steps
-5. Present plan for approval via `ExitPlanMode`
-6. On approval:
-   - Update `status` to `planned`, then `in_progress` when building starts
-   - Exit plan mode and begin building
+```
+Discovery captured in .project/features/<slug>/discovery.md
+
+Next: Run /planning when you're ready to create the implementation plan.
+```
+
+**Do not automatically enter plan mode.** The user may want to sit with the discovery, discuss it further, or come back to planning in a different session.
 
 ---
 
@@ -221,6 +235,7 @@ After writing `discovery.md`, `status`, and updating `project.yaml`:
 - **Dismiss ideas** - Even if scope seems huge, capture it
 - **Force a structure** - Let the conversation flow naturally
 - **Skip to implementation** - This is exploration, not execution
+- **Auto-enter plan mode** - Discovery and planning are separate steps
 
 ---
 
@@ -235,10 +250,9 @@ Discovery is complete when:
 It's okay if details are fuzzy — the plan is for details.
 
 Then:
-1. Update `.project/project.yaml` with project type
+1. Update `.project/project.yaml` with project type and observability tier
 2. Create `.project/features/<slug>/` with `discovery.md` and `status`
-3. Enter plan mode to create `plan.md` and `todo.md` in the feature dir
-4. On plan approval, update `status` and begin building
+3. Recommend `/planning` as the next step
 
 ---
 
@@ -262,8 +276,9 @@ Then:
 
 **User:** [describes audience]
 
-**You:** "Perfect. This sounds like a web app - something you can access from phone and desktop. Should I capture this and move to planning?"
+**You:** "Perfect. This sounds like a web app - something you can access from phone and desktop. Should I capture this?"
 
 **User:** "Yes!"
 
-**You:** *Creates `.project/features/workout-tracker/` with discovery.md + status, then enters plan mode*
+**You:** *Creates `.project/features/workout-tracker/` with discovery.md + status*
+"Discovery captured. Run `/planning` when you're ready to create the implementation plan."
