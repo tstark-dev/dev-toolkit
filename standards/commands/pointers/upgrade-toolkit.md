@@ -11,7 +11,7 @@
 Execute `dev upgrade` from the project root. This handles all structural fixes:
 - Creates missing directories
 - Migrates deprecated directories to archive
-- Removes deprecated files (backlog.md, session.yaml, etc.)
+- Removes deprecated files (backlog.md, session.yaml, schema_version, etc.)
 - Fixes .gitignore entries
 - Updates templates
 - Ensures required keys exist in project.yaml
@@ -46,31 +46,70 @@ After `dev upgrade` completes, perform these judgment-based checks.
 
 #### 2b. Observability
 
-Check whether the project meets the observability standard:
+Check whether the project meets the observability standard.
 
 **Tier detection:**
-- Read `project.yaml` for `observability.tier`
-- If not present: default to Tier 1, recommend adding the field
+- Read `project.yaml` for `observability.tier` (values: `standard` or `traced`)
+- If not present: assume standard tier, recommend adding the field
 
-**Tier 1 checks (all projects):**
+**Standard tier compliance (all projects):**
 - Is `structlog` in dependencies (requirements.txt, pyproject.toml, or package.json)?
-- Is `opentelemetry-api` in dependencies?
 - Does a logging configuration module exist? (look for files named `logging_config.py`, `observability.py`, or similar in src/)
-- If logging config exists: does it use structlog with JSON output? Does it have the trace-context processor?
-- Flag `print()` usage in source files (quick grep)
+- If logging config exists: does it use structlog with JSON output?
+- Flag `print()` usage in source files — note that CLI output (help text, user-facing messages) is exempt
 - Flag `logging.basicConfig()` usage
 
-**Tier 2 checks (if tier is 2):**
+**Traced tier compliance (if tier is `traced`):**
+- Everything from standard tier, plus:
+- Is `opentelemetry-api` in dependencies?
 - Are OTel SDK packages in dependencies? (`opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`)
 - Are instrumentation packages present for the framework in use? (e.g., `opentelemetry-instrumentation-fastapi`)
 - Is there a TracerProvider configuration?
+- Is the trace-context structlog processor present?
 
-Report findings with severity:
-- Missing structlog entirely → HIGH
-- Has logging but missing required fields or using print → MEDIUM
-- Missing observability.tier in project.yaml → LOW
+**Severity calibration:**
+- Missing structlog entirely (no structured logging at all) → **HIGH**
+- Traced tier project missing OTel SDK or trace-context processor → **HIGH** (these are required for traced tier)
+- Standard tier project without structlog JSON output configured → **MEDIUM**
+- Standard tier project without opentelemetry-api → not a finding (it's optional for standard tier)
+- print() usage for actual logging (not CLI output) → **MEDIUM**
+- Missing `observability.tier` in project.yaml → **LOW** (recommend adding it)
 
-#### 2c. Project YAML Content
+**Tier mismatch detection:** If a project is standard tier but appears to make HTTP calls to other internal services (grep for internal hostnames like `*.local.fbnapps.com` in source), note: "This project may benefit from traced tier — it appears to communicate with other internal services."
+
+**Recommendations (no severity):**
+- Standard tier project adding opentelemetry-api for passive trace-readiness
+- Adding `observability.tier` to project.yaml
+
+#### 2c. Testing
+
+Check whether the project meets the testing standard.
+
+**Framework and config:**
+- Is `pytest` in dependencies (requirements.txt, pyproject.toml)?
+- Does `pyproject.toml` have `[tool.pytest.ini_options]` with `addopts = "-m ''"` and marker definitions?
+- Does a root `conftest.py` exist with marker registration?
+
+**Coverage config:**
+- Is `pytest-cov` in dependencies?
+- Does `[tool.coverage.report]` have `fail_under = 85`?
+
+**Marker compliance (sampling):**
+- Scan test files for test functions/classes — do they have `@pytest.mark.unit` or `@pytest.mark.integration`?
+- Check a representative sample (up to 5 test files), not every file
+
+**Required dependency:**
+- Is `pytest-mock` in dependencies? (required for all projects)
+
+**Severity calibration:**
+- No pytest in dependencies → **HIGH**
+- No `conftest.py` with marker registration → **HIGH**
+- No `addopts = "-m ''"` in pytest config → **HIGH** (bare pytest would run unmarked tests)
+- Tests without markers (in sampled files) → **MEDIUM**
+- Missing `pytest-cov` or coverage config → **MEDIUM**
+- Missing `pytest-mock` → **LOW**
+
+#### 2d. Project YAML Content
 
 Read `.project/project.yaml` and check for stale or incorrect content:
 
@@ -79,13 +118,12 @@ Read `.project/project.yaml` and check for stale or incorrect content:
 - **Missing observability block:** If not present, suggest adding:
   ```yaml
   observability:
-    tier: 1  # or 2 if project participates in cross-service communication
+    tier: standard  # or traced if project participates in cross-service communication
   ```
-- **Stale `schema_version`:** If still present, suggest removing it (no longer used)
 
 Present suggested edits and ask for approval before making changes.
 
-#### 2d. CLAUDE.md
+#### 2e. CLAUDE.md
 
 Read the project's `CLAUDE.md` and check:
 
@@ -96,7 +134,7 @@ Read the project's `CLAUDE.md` and check:
 
 Suggest specific edits. For projects with substantial custom content in CLAUDE.md, be careful to preserve project-specific sections while updating the command list and workflow.
 
-#### 2e. Unknown Directories
+#### 2f. Unknown Directories
 
 Scan `.project/` for directories not listed in `project-structure.yaml`:
 
@@ -125,6 +163,9 @@ Present a combined report:
 [conformance status + gaps]
 
 ### Observability
+[compliance status + gaps]
+
+### Testing
 [compliance status + gaps]
 
 ### Project YAML

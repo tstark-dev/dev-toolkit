@@ -48,7 +48,7 @@ Create an implementation plan that covers:
 - Files to create or modify
 - Dependencies and setup needed
 - Deployment requirements (per deployment standard — deploy script, Traefik rules, compose files)
-- Observability requirements (per observability standard — Tier [1|2] as specified in discovery)
+- Observability requirements (per observability standard — standard or traced as specified in discovery)
 - Testing approach
 - Risks and open questions
 
@@ -92,7 +92,7 @@ Create an implementation plan that covers:
 ## Standards Compliance
 
 - **Deployment:** [deploy script needed? Traefik rules? compose files?]
-- **Observability:** Tier [1|2] — [what needs to be configured]
+- **Observability:** [standard or traced] — [what needs to be configured]
 
 ## Testing
 
@@ -121,7 +121,7 @@ Create an implementation plan that covers:
 - [ ] [task from plan]
 
 ## Standards
-- [ ] Configure structured logging (Tier [1|2])
+- [ ] Configure structured logging (standard or traced tier)
 - [ ] Create deploy script
 - [ ] [other standards tasks]
 

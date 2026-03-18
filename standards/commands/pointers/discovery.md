@@ -95,10 +95,10 @@ Based on the conversation, determine what type of project this is:
 
 Based on the project type and architecture:
 
-- **Tier 1 (structured logging only):** Standalone services, CLI tools, web apps, anything that doesn't exchange requests with other services as part of normal operation
-- **Tier 2 (logging + distributed tracing):** Services that are part of a multi-service request pipeline (e.g., PAO orchestrator, STT relay, HA command processor)
+- **Standard (structured logging only):** Standalone services, CLI tools, web apps, anything that doesn't exchange requests with other services as part of normal operation
+- **Traced (logging + distributed tracing):** Services that are part of a multi-service request pipeline (e.g., PAO orchestrator, STT relay, HA command processor)
 
-Default to Tier 1. Only suggest Tier 2 if the project clearly participates in cross-service communication.
+Default to standard. Only suggest traced if the project clearly participates in cross-service communication.
 
 ### 6. Present Summary for Approval
 
@@ -114,7 +114,7 @@ Framework: Flask
 Deployment: Docker container (port auto-allocated)
 Traefik: catfood-api.local.fbnapps.com
 Machine: m13
-Observability: Tier 1
+Observability: standard
 
 Key Features:
 - Single GET endpoint returning "catfood is yummy"
@@ -169,7 +169,7 @@ After approval, create the feature bundle:
 
 - Language/Framework: [if specified]
 - Deployment: [where will this run?]
-- Observability: [Tier 1 or Tier 2]
+- Observability: [standard or traced]
 - Constraints: [any limitations]
 
 ## Open Questions
@@ -193,7 +193,7 @@ Update `.project/project.yaml` with the discovered information:
 type: [discovered-type]  # was "pending"
 
 observability:
-  tier: 1   # or 2
+  tier: standard   # or traced
 
 deployment:
   protocol: http  # or grpc based on project type

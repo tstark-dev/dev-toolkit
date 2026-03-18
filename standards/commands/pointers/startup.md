@@ -47,7 +47,7 @@ Run these commands:
 Run two fast checks (no detailed analysis — that's `/code-review`'s job):
 
 1. **Deploy script:** Does `./deploy` exist at the project root?
-2. **Logging:** Is `structlog` in the project's dependencies (requirements.txt, pyproject.toml, or package.json)?
+2. **Logging:** Is `structlog` or `fbnapps-logging` in the project's dependencies (requirements.txt, pyproject.toml, or package.json)? `fbnapps-logging` is the stronger signal — it's the org's structured logging wrapper.
 
 Store results for the resume display.
 
