@@ -235,7 +235,7 @@ cmd_upgrade() {
         if [[ ! -d "$dir" ]]; then
             mkdir -p "$dir"
             log_success "Created $dir"
-            ((changes++))
+            ((changes++)) || true
         fi
     done
 
@@ -244,7 +244,6 @@ cmd_upgrade() {
         "sessions:archive/sessions"
         "discoveries:archive/discoveries"
         "reviews:archive/reviews"
-        "ideas:archive/ideas"
     )
 
     for entry in "${deprecated_migrations[@]}"; do
@@ -257,7 +256,7 @@ cmd_upgrade() {
                 mv "$old_dir"/*.md "$new_dir/" 2>/dev/null || true
                 mv "$old_dir"/*.yaml "$new_dir/" 2>/dev/null || true
                 log_success "Migrated $old_dir/ → $new_dir/"
-                ((changes++))
+                ((changes++)) || true
             fi
             rmdir "$old_dir" 2>/dev/null && log_success "Removed empty $old_dir" || log_warn "$old_dir has remaining contents — review manually"
         fi
@@ -268,7 +267,7 @@ cmd_upgrade() {
         if [[ -z "$(ls -A .project/checkpoints 2>/dev/null)" ]]; then
             rmdir ".project/checkpoints"
             log_success "Removed empty .project/checkpoints"
-            ((changes++))
+            ((changes++)) || true
         else
             log_warn ".project/checkpoints has contents — review manually"
         fi
@@ -288,7 +287,7 @@ cmd_upgrade() {
         if [[ -f "$f" ]]; then
             rm "$f"
             log_success "Removed deprecated $f"
-            ((changes++))
+            ((changes++)) || true
         fi
     done
 
@@ -302,7 +301,7 @@ cmd_upgrade() {
         if ! grep -qxF "$entry" .gitignore 2>/dev/null; then
             echo "$entry" >> .gitignore
             log_success "Added $entry to .gitignore"
-            ((changes++))
+            ((changes++)) || true
         fi
     done
 
@@ -317,7 +316,7 @@ cmd_upgrade() {
         if grep -qxF "$entry" .gitignore 2>/dev/null; then
             sed -i "\|^${entry}$|d" .gitignore
             log_success "Removed old $entry from .gitignore"
-            ((changes++))
+            ((changes++)) || true
         fi
     done
 
@@ -329,9 +328,15 @@ cmd_upgrade() {
         if [[ ! -f "$template_dst" ]] || ! diff -q "$template_src" "$template_dst" &>/dev/null; then
             cp "$template_src" "$template_dst"
             log_success "Updated review-checklist.md"
-            ((changes++))
+            ((changes++)) || true
         fi
     fi
+	
+	if grep -q '^schema_version:' .project/project.yaml; then
+		sed -i '/^schema_version:/d' .project/project.yaml
+		log_success "Removed stale schema_version from project.yaml"
+		((changes++)) || true
+	fi
 
     # --- Step 7: Ensure required keys in project.yaml ---
     ensure_yaml_key() {
@@ -340,7 +345,7 @@ cmd_upgrade() {
         if ! grep -q "^${key}:" .project/project.yaml; then
             echo "${key}: ${default}" >> .project/project.yaml
             log_success "Added missing key: ${key}"
-            ((changes++))
+            ((changes++)) || true
         fi
     }
 
@@ -364,7 +369,7 @@ cmd_upgrade() {
 
 See: $TOOLKIT_DIR/standards/commands/pointers/$cmd_name
 EOF
-        ((pointer_count++))
+        ((changes++)) || true
     done
 
     log_success "Refreshed $pointer_count command pointers"
