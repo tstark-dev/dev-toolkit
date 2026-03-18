@@ -173,6 +173,22 @@ def pytest_configure(config):
 
 ---
 
+## Observability in Tests
+
+Projects using `fbnapps-logging` should verify logging is configured at startup. The library ships with its own tests — projects only need to confirm integration.
+
+**Do:**
+- Use `cache_logger_on_first_use=False` in dedicated logging tests so configuration changes take effect between tests
+- Verify your app's startup path calls `configure_logging()` or `configure_observability()`
+- See the example test in the [observability standard](/srv/dev/tools/dev-toolkit/standards/observability.md#example-project-test) for the pattern
+
+**Don't:**
+- Reconfigure structlog globally in `conftest.py` — this breaks the library's processor chain for all tests
+- Mock the logging library itself unless you're specifically testing log output
+- Write tests that assert on specific log field names — that's the library's responsibility, not yours
+
+---
+
 ## Anti-Patterns
 
 Code review will flag these as issues:

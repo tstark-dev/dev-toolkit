@@ -8,7 +8,7 @@
 
 ### Phase 1: Run `dev upgrade`
 
-Execute `dev upgrade` from the project root. This handles all structural fixes:
+Execute `/srv/dev/tools/dev-toolkit/bin/dev upgrade` from the project root. This handles all structural fixes:
 - Creates missing directories
 - Migrates deprecated directories to archive
 - Removes deprecated files (backlog.md, session.yaml, schema_version, etc.)
@@ -188,10 +188,6 @@ Ask user which suggestions to apply before making any changes.
 ---
 
 ## Error Handling
-
-**If `dev upgrade` is not available** (dev-toolkit not in PATH):
-- Tell the user: "The `dev` command is not available. Add dev-toolkit to your PATH or run from a shell with it configured."
-- Provide the manual command: `export PATH="/srv/dev/tools/dev-toolkit/bin:$PATH"`
 
 **If `dev upgrade` fails:**
 - Show the error output
