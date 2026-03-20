@@ -263,7 +263,7 @@ If approved, produce `.project/plans/security-remediation-plan.md` with:
 3. Concrete, actionable steps — specific files, specific lines, specific code changes
 4. Effort flags: **[breaking]** if it changes API behavior, **[high-effort]** if it touches many files
 5. Tool configuration fixes first (quick wins), then code changes
-6. A migration checklist the user can work through sequentially
+6. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
 
 ## Constraints
 

@@ -177,7 +177,7 @@ If approved, produce `.project/plans/observability-remediation-plan.md` with:
 2. Related changes grouped together (e.g., all "replace print with logger" changes in one group)
 3. Concrete, actionable steps — specific files, specific lines, specific code changes
 4. Effort flags: mark any change as **[breaking]** if it changes log output format, or **[high-effort]** if it touches many files
-5. A migration checklist the user can work through sequentially
+5. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
 
 ## Constraints
 

@@ -49,6 +49,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/ideas` - Capture, list, and promote ideas
 - `/observability-audit` - Audit project observability against the standard
 - `/security-audit` - Security audit with static analysis + Claude triage
+- `/ship-it` - Readiness gate: checks audits, feature state, git, and tests
 
 ---
 
