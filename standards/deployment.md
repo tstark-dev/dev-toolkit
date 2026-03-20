@@ -430,6 +430,41 @@ PYEOF
 
 ---
 
+## Shared Library Handling in Docker Builds
+
+Docker `COPY` cannot reference absolute paths outside the build context. For projects that depend on shared libraries (e.g., `fbnapps-logging`), use a build script to stage the dependency into a `.build/` directory before building the image.
+
+### Build Script Pattern
+
+```bash
+# build.sh
+#!/bin/bash
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+mkdir -p "$SCRIPT_DIR/.build"
+cp -rn /srv/dev/tools/fbnapps-logging "$SCRIPT_DIR/.build/fbnapps-logging"
+
+docker build -t myapp "$SCRIPT_DIR"
+```
+
+### Dockerfile Pattern
+
+```dockerfile
+COPY .build/fbnapps-logging /tmp/fbnapps-logging
+RUN pip install --no-cache-dir /tmp/fbnapps-logging
+```
+
+### Notes
+
+- `.build/` should be in `.gitignore` — it's a staging area, not source code
+- The deploy script should call `build.sh` instead of `docker build` directly
+- Use `cp -rn` (no-clobber) to avoid overwriting if the directory already exists
+- For development, you can alternatively mount the library as a volume in your compose file
+
+---
+
 ## Rollback
 
 No automated rollback mechanism. To roll back: check out the previous commit, run `./deploy prod`.

@@ -18,7 +18,7 @@ All projects must implement structured logging. Multi-service systems must also 
 | Tempo | https://tempo.local.fbnapps.com | Distributed tracing |
 | Grafana | https://grafana.local.fbnapps.com | Visualization |
 
-All services run on m13 (aiws) as Docker containers.
+All services run on m13 (aiws) as Docker containers. For pipeline architecture details (Alloy configuration, Loki behaviors, Grafana query patterns), see the [homelab architecture docs](/srv/homelab/docs/architecture.md).
 
 ---
 
@@ -41,14 +41,7 @@ pip install "git+file:///srv/dev/tools/fbnapps-logging#egg=fbnapps-logging[trace
 pip install "git+file:///srv/dev/tools/fbnapps-logging#egg=fbnapps-logging[traced]"
 ```
 
-**In Docker builds:**
-
-```dockerfile
-COPY /srv/dev/tools/fbnapps-logging /tmp/fbnapps-logging
-RUN pip install /tmp/fbnapps-logging
-```
-
-Or mount as a volume in development compose files.
+For Docker builds, see the [Deployment Standard](deployment.md#shared-library-handling-in-docker-builds).
 
 ---
 
@@ -134,7 +127,7 @@ The optional trace-ready processor on standard tier projects is the bridge: if a
 
 ## Field Schema
 
-The library enforces a fixed field schema. Fields fall into three categories:
+The library enforces a fixed field schema. Fields fall into three categories, plus a namespaced context pattern for app-specific data:
 
 ### Required Fields (auto-injected, never set manually)
 
@@ -213,6 +206,30 @@ If you find yourself consistently using a field across projects and querying on 
 
 This is intentional friction — the schema grows deliberately, not accidentally.
 
+### Namespaced Context Fields
+
+For app-specific structured data, use the app name as a namespace key when logging. The schema enforcement processor will place the entire object under `context`:
+
+```python
+log.info("Sync complete", finsync={"catfood": "good", "dogfood": "bad"})
+```
+
+Produces:
+
+```json
+{
+  "event": "Sync complete",
+  "context": {
+    "finsync": {
+      "catfood": "good",
+      "dogfood": "bad"
+    }
+  }
+}
+```
+
+These nested fields become `context.finsync.catfood` and `context.finsync.dogfood` in the log body. When declared in the app's Alloy ingestion pipeline, they are extracted as structured metadata and become directly queryable in Grafana without `| json` parsing. See homelab architecture docs for pipeline configuration.
+
 ---
 
 ## Log Levels
@@ -238,7 +255,7 @@ Code review will flag these as issues:
 - **Catching and logging exceptions without re-raising or handling** — swallowed errors hide bugs
 - **Hardcoded log level** — read from environment config, not a constant in code
 - **`logging.basicConfig()` alongside structlog** — conflicts with structlog's configuration
-- **Nested JSON objects in log fields** — breaks Loki indexing; flatten to dot-notation keys (the `context` sub-dict is the one exception, managed by the library)
+- **Nested JSON objects in top-level log fields** — breaks Loki indexing; flatten to dot-notation keys. Nesting inside `context` is fine — that's the intended pattern for app-specific structured data
 - **Logging at `info` level inside tight loops** — use `debug` or sample
 - **Manual trace ID generation** — use OpenTelemetry context, not UUID or random strings
 - **Logging secrets, tokens, or API keys** — even in debug level, even "temporarily"
@@ -359,13 +376,16 @@ The library's trace context processor automatically injects `trace_id` and `span
 
 ### Storage Overhead
 - JSON logs use ~1.5-2x more space than plain text
-- Keep custom fields simple (avoid nested objects)
+- Keep top-level fields simple (avoid nested objects outside of `context`)
 - Maximum recommended log size: 64KB per entry (Loki default limit)
 
-### Indexing Strategy
-- Loki indexes labels (service, environment, level)
-- Keep label cardinality low (< 100 unique values per label)
-- Use structured metadata for high-cardinality fields (pod names, trace IDs)
+### Indexing Strategy — Three-Tier Field Model
+
+Loki has three tiers for field storage. Understanding these tiers is important for choosing how to query and structure your logs:
+
+- **Labels** (indexed, fast): `service`, `environment`, `level`, `logger` — low cardinality only (< 100 unique values per label). These are the primary stream selectors in LogQL queries.
+- **Structured metadata** (queryable, not indexed): Schema fields + declared context fields. Filterable within a stream without parsing the log body. Declared in the app's Alloy pipeline.
+- **Context blob** (in log body): Undeclared fields that live inside the `context` JSON object. Scannable with `| json` but not extracted — use only as a fallback for ad-hoc debugging, not for dashboards or alerts.
 
 ---
 
@@ -451,7 +471,7 @@ def test_logging_configured():
 
 - Projects using UUID-based trace_id should migrate to 32-char hex format
 - Old logs without span_id will still work but won't have full trace correlation
-- The `context` sub-dict is backward compatible — Loki queries using `| json` can still access `context_vtt_system` etc.
+- Context fields are queryable as structured metadata when declared in the app's ingestion pipeline. See homelab architecture docs for pipeline configuration.
 
 ---
 

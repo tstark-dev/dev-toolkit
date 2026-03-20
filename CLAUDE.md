@@ -47,6 +47,8 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 - `/frontend` - Load frontend design skill for the session
 - `/ideas` - Capture, list, and promote ideas
+- `/observability-audit` - Audit project observability against the standard
+- `/security-audit` - Security audit with static analysis + Claude triage
 
 ---
 
@@ -137,6 +139,7 @@ created: <date>
 - Deployment: `standards/deployment.md`
 - Docker/infra: `standards/docker.md`
 - Logging: `standards/logging.md`
+- Security: `standards/security.md`
 - Project structure: `standards/project-structure.yaml`
 - Schemas: `standards/schemas/`
 - Templates: `standards/templates/`
