@@ -59,6 +59,13 @@ Run these checks exhaustively across all source files:
 - Identify fields that will be pushed to `context` (not necessarily a problem — just awareness)
 - Flag nested JSON objects in top-level log fields (breaks Loki indexing; nesting inside `context` is fine)
 
+**Namespaced context compliance:**
+- Read `standards/structured-logging-schema.md` for the field schema and namespaced context pattern rules
+- For all fields that will be pushed to `context`, check whether they use the namespaced pattern (app-specific fields nested under an app namespace dict, not flat kwargs)
+- If the project has a corresponding Alloy pipeline config (check `data/alloy/config.alloy` in the monitoring stack at `/srv/homelab/monitoring/`), cross-reference the `stage.json` expressions for `context.*` extractions against the actual log output structure — flag any mismatch where Alloy expects nested fields but the project logs them flat
+- If `/srv/homelab/monitoring/` is not available as a working directory, skip the Alloy cross-reference and note "Alloy pipeline check skipped — monitoring repo not accessible" in the compliance summary
+- Flat context fields are MEDIUM severity — they silently break structured metadata extraction in the ingestion pipeline
+
 **Security:**
 - Check for PII in log statements: passwords, API keys, tokens, secrets, credit card numbers, SSNs, full email addresses
 - Check for unsanitized user input in log messages
@@ -123,6 +130,8 @@ Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with th
 | No direct structlog.configure() | ✅ / ❌ | |
 | Tier declared in project.yaml | ✅ / ❌ | |
 | No PII/secrets in logs | ✅ / ⚠️ / ❌ | |
+| Context fields use namespaced pattern | ✅ / ⚠️ / ❌ / n/a | N flat context fields found |
+| Alloy pipeline matches log structure | ✅ / ⚠️ / ❌ / n/a | N mismatches found |
 | [Traced] configure_observability() used | ✅ / ❌ / n/a | |
 | [Traced] Custom spans present | ✅ / ⚠️ / ❌ / n/a | |
 | [Traced] OTEL env vars configured | ✅ / ❌ / n/a | |

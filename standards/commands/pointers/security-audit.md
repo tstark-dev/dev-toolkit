@@ -55,7 +55,7 @@ Run ruff with security-relevant rule sets:
 - Parse each finding: rule code, file, line, column, message
 - `S` rules map to bandit equivalents (e.g., S101 = assert usage, S105 = hardcoded password)
 - `B` rules catch common bug patterns that have security implications
-- Hold findings for triage in Phase 5
+- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
 
 If ruff is not installed, skip this phase and note it in the report.
 
@@ -71,7 +71,7 @@ Where `<src_directories>` are the Python source directories (typically `src/`, `
 
 - Capture the full JSON output
 - Parse each finding: test_id, severity, confidence, file, line, issue_text
-- Hold findings for triage in Phase 5
+- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
 
 If bandit is not installed, skip this phase and note it in the report.
 
@@ -91,15 +91,41 @@ Run dependency vulnerability scanning:
   - HTTP client libraries (httpx, requests, aiohttp) → escalate to HIGH
   - Cryptography libraries (cryptography, PyNaCl) → escalate to HIGH
   - Auth libraries (PyJWT, python-jose, authlib) → escalate to HIGH
-- Hold findings for triage in Phase 5
+- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
 
 If pip-audit is not installed, skip this phase and note it in the report.
 
-### Phase 5: Claude Triage
+### Phase 5: Dump Raw Findings
+
+**Before any triage**, print all raw scanner output to the conversation so the user can see exactly what the tools reported. Format as:
+
+```
+## Raw Scanner Output
+
+### ruff (B,S)
+<file>:<line>: <rule> <message>
+<file>:<line>: <rule> <message>
+...
+
+### bandit
+<file>:<line>: <test_id> [<severity>/<confidence>] <issue_text>
+<file>:<line>: <test_id> [<severity>/<confidence>] <issue_text>
+...
+
+### pip-audit
+<package> <installed_version> — <vulnerability_id>: <description>
+...
+```
+
+If a scanner produced zero findings, print `(none)`. If a scanner was skipped, print `(skipped — not installed)`.
+
+This gives the user the complete picture before triage opinions are applied.
+
+### Phase 6: Claude Triage
 
 This is where you add value beyond what the tools provide. Work through these steps:
 
-#### 5a: Read Project Context
+#### 6a: Read Project Context
 
 1. Read `.project/project.yaml` for `security.classification` field
 2. If undeclared, examine the codebase for sensitive data indicators:
@@ -109,24 +135,24 @@ This is where you add value beyond what the tools provide. Work through these st
    - PII fields in models
 3. Determine effective classification: `sensitive-data` or `standard`
 
-#### 5b: Deduplicate Ruff/Bandit Overlap
+#### 6b: Deduplicate Ruff/Bandit Overlap
 
 Ruff's `S` rules re-implement many bandit checks. For findings that appear in both:
 - Keep the ruff finding (more precise location, better message)
 - Note the bandit finding as "confirmed by bandit" rather than listing it separately
 - Bandit-only findings (no ruff equivalent) are kept as-is
 
-#### 5c: Map to OWASP Categories
+#### 6c: Map to OWASP Categories
 
 Tag every finding with its OWASP Top 10 (2021) category using the reference table in the standard.
 
-#### 5d: Apply Severity Adjustments
+#### 6d: Apply Severity Adjustments
 
 For `sensitive-data` classified projects:
 - MEDIUM findings involving credential handling, auth, or data access → escalate to HIGH
 - LOW findings involving secrets or PII → escalate to MEDIUM
 
-#### 5e: Filter False Positives
+#### 6e: Filter False Positives
 
 Review each finding in its code context. Mark as false positive with explanation if:
 - The flagged code is in a test file and uses test fixtures (e.g., `assert` in tests for S101)
@@ -136,7 +162,7 @@ Review each finding in its code context. Mark as false positive with explanation
 
 **Do NOT suppress legitimate findings.** When in doubt, keep the finding and note uncertainty.
 
-#### 5f: Manual Checks
+#### 6f: Manual Checks
 
 Run these additional checks that tools don't cover:
 
@@ -164,7 +190,7 @@ Run these additional checks that tools don't cover:
    - `yaml.load()` without `SafeLoader`
    - `pickle.loads()` on any input
 
-### Phase 6: Present Report
+### Phase 7: Present Report
 
 Write the report to `.project/reviews/YYYY-MM-DD-security-audit.md` with this structure:
 
@@ -246,7 +272,7 @@ Each finding:
 [2-4 sentence summary highlighting the most important findings and overall risk level]
 ```
 
-### Phase 7: Offer Remediation
+### Phase 8: Offer Remediation
 
 After presenting the report, display:
 
