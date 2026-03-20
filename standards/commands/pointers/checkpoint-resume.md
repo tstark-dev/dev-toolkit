@@ -24,9 +24,11 @@ Extract from the state file:
 - **Session summary path** — from the `# Session summary:` comment line (if present)
 - **Summary status** — the `summary:` field (`true` or `false`)
 
+Verify the context tape file exists at the specified path. If it doesn't exist, display an error and stop — something went wrong and manual intervention is needed.
+
 ### 3. Resume from Current State
 
-#### If `summary: false` — need summary + memory
+#### If `summary: false` — need summary + feature update + memory
 
 1. **Read the context tape** from the path in the state file
 2. **Write session summary:**
@@ -35,37 +37,31 @@ Extract from the state file:
    - Follow the same template and rules as `/checkpoint` step 3
    - Write to `.project/archive/sessions/`
 3. **Update state file** — add summary path, flip `summary: true`
-4. **Continue to memory update** (step 4 below)
+4. **Continue to feature update** (step 4 below)
 
-#### If `summary: true` — need memory only
+#### If `summary: true` — need feature update + memory only
 
-1. Skip to memory update (step 4 below)
+1. Skip to feature update (step 4 below)
 
-### 4. Archive Completed Plans
+### 4. Update Feature State
 
-Check `.project/plans/` for any plans with `status: completed`:
-- Read each plan file to check status line
-- If status is "completed", move to `.project/archive/plans/`
-- Create the archive directory if it doesn't exist
+Same logic as `/checkpoint` step 4:
+
+- **Update in-progress feature todos:** Read the context tape to determine what was completed, check off items in `todo.md`
+- **Archive completed features:** Move `complete` status feature bundles to `.project/archive/features/`
+- **Legacy plans:** Move `status: completed` plans to `.project/archive/plans/`
 
 ### 5. Update Memory Files
 
 1. **Read the context tape** (for session knowledge)
 2. **Read the session summary** (path from state file, for structured reference)
-3. **Find and read existing memory files** from `~/.claude/projects/-<mangled-project-path>/memory/`
-4. **Apply the same update/decay rules** as `/checkpoint` step 5:
-
-| Content type | Action |
-|---|---|
-| Resolved blockers | Remove (unless resolution is a recurring gotcha) |
-| Completed work items | Remove from upcoming/current state sections |
-| Superseded decisions | Keep only current state, drop history |
-| Historical narratives | Replace with actionable facts |
-| Duplicates across files | Keep in the most specific file, remove from others |
-| Stale file/path references | Update or remove |
-| Temporary debugging notes | Remove |
-
+3. **Find and read existing memory files** — use the same discovery approach as `/checkpoint` step 5:
+   ```bash
+   find ~/.claude/projects/ -name "MEMORY.md" -path "*$(basename $(pwd))*" 2>/dev/null
+   ```
+4. **Apply the same decay rules** as `/checkpoint` step 5 (resolved blockers → remove, completed items → remove, superseded decisions → keep current only, etc.)
 5. **Enforce memory budget** — hard cap: 400 lines total across all memory files
+6. **Apply the same file organization guidance** — split files exceeding ~150 lines, merge small files (<20 lines) covering related topics
 
 ### 6. Delete State File
 
@@ -99,5 +95,5 @@ Show the same checkpoint completion banner as `/checkpoint` step 7:
 
 - This command is **only useful after an interrupted `/checkpoint`** — it is not a standalone archiving tool
 - The context tape is the single source of truth — everything is derived from it
-- If the tape file referenced in the state file doesn't exist, display an error and stop — something went wrong and manual intervention is needed
 - This command has plenty of context headroom because it starts from a fresh session and reads only the tape + memory files (much smaller than a full conversation)
+- If the tape is exceptionally long (2000+ lines), focus synthesis on the latter ~60% — earlier content is more likely to be exploratory or superseded by later discussion

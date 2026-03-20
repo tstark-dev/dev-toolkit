@@ -104,6 +104,6 @@ Add to the "Slash Commands" section:
 1. Search paths for project lookup - start with:
    - `~/projects/<name>`
    - `~/projects/software/personal/<name>`
-   - `~/dev-toolkit` (special case)
+   - `/srv/dev/tools/dev-toolkit` (special case)
 
 2. `/ideas list` status filter - defer to v2, keep v1 simple

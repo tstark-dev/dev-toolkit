@@ -36,9 +36,9 @@ For best quality, run `/generate-docs all` which handles ordering automatically.
    ```
 
 2. If subcommand is `full`:
-   - Read spec: `/home/tyler/dev-toolkit/standards/doc-types/overview-full.md`
+   - Read spec: `/srv/dev/tools/dev-toolkit/standards/doc-types/overview-full.md`
    - Execute its Process section
 
 3. If subcommand is `mini`:
-   - Read spec: `/home/tyler/dev-toolkit/standards/doc-types/overview-mini.md`
+   - Read spec: `/srv/dev/tools/dev-toolkit/standards/doc-types/overview-mini.md`
    - Execute its Process section

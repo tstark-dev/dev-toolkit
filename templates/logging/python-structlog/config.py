@@ -2,7 +2,7 @@
 Structured logging configuration for Python projects.
 
 Implements the dev-toolkit logging standard using structlog.
-See: ~/dev-toolkit/standards/logging.md
+See: /srv/dev/tools/dev-toolkit/standards/logging.md
 """
 
 import logging

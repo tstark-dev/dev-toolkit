@@ -30,13 +30,12 @@ Conversational capture of an idea. Discovery-lite flow.
 
 2. **Resolve project path**
    - If current project: use current directory
-   - If different project:
-     - Search common locations:
-       - `~/dev-toolkit` (if name is "dev-toolkit")
-       - `~/projects/<name>`
-       - `~/projects/software/personal/<name>`
-     - If found: confirm with user "Is this the project? `<path>`"
-     - If not found or user says no: ask "Enter the project path:"
+   - If different project: search for a `.project/` directory matching the name:
+     ```bash
+     find /srv/dev -maxdepth 4 -name ".project" -type d 2>/dev/null | grep -i "<name>"
+     ```
+   - If found: confirm with user "Is this the project? `<path>`"
+   - If not found or user says no: ask "Enter the project path:"
    - Verify `.project/` directory exists at path
 
 3. **Gather idea details**
@@ -139,14 +138,14 @@ Graduate an idea to a discovery session.
      - If exactly one match: use it
      - If no match or multiple matches: fall through to picker
    - If no slug or no match:
-     - Use AskUserQuestion to present picker with all ideas
+     - Present picker with all ideas
      - Format: "Which idea do you want to promote?"
      - Options: list of idea titles
 
 2. **Check for active discovery**
-   - Read target idea's project path (current project for promote)
-   - Check if `.project/discovery.md` exists
-   - If exists: "Active discovery already in progress. Complete or delete it first."
+   - **Feature bundles (primary):** Scan `.project/features/*/status` for `discovered` status
+   - **Legacy fallback:** Check if `.project/discovery.md` exists
+   - If active discovery found: "Active discovery already in progress. Complete or delete it first."
    - Stop if blocked
 
 3. **Start discovery**
@@ -156,9 +155,10 @@ Graduate an idea to a discovery session.
      - Begin discovery with this context already loaded
    - Proceed with normal `/discovery` flow, but skip initial "describe your idea" since it's already captured
 
-4. **Delete idea file**
-   - Remove the idea file from `.project/ideas/`
-   - The discovery doc is now the record
+4. **Archive idea file**
+   - Move the idea file to `.project/archive/ideas/`
+   - Create `.project/archive/ideas/` if it doesn't exist
+   - The discovery doc is now the active record; the idea file is preserved for history
 
 ---
 
@@ -194,7 +194,7 @@ Agent: What problem does this solve?
 User: just capture it
 Agent: Here's what I'll capture:
        **Project:** spending-sentinel
-       **Path:** ~/projects/.../ideas/2026-01-24-dark-mode-support.md
+       **Path:** /srv/dev/projects/.../ideas/2026-01-24-dark-mode-support.md
        ...
        Save this?
 User: yes
@@ -204,7 +204,7 @@ Agent: Idea captured!
 ### Capture for different project
 ```
 User: /ideas capture --project dev-toolkit
-Agent: Is this the project? ~/dev-toolkit
+Agent: Is this the project? /srv/dev/tools/dev-toolkit
 User: yes
 Agent: Describe your idea...
 ...
@@ -258,5 +258,6 @@ Agent: Which idea do you want to promote?
          Wiki Deploy MCP Autoload
 User: [selects first]
 Agent: Starting discovery for: Capture Ideas System
+       [idea file archived to .project/archive/ideas/]
        ...
 ```

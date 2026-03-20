@@ -1,7 +1,7 @@
 """
 Example usage of structured logging.
 
-See: ~/dev-toolkit/standards/logging.md
+See: /srv/dev/tools/dev-toolkit/standards/logging.md
 """
 
 import uuid

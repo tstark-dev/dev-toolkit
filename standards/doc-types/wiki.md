@@ -226,7 +226,7 @@ Deploy generated wiki pages to the self-hosted MkDocs wiki with intelligent plac
 
 **Prerequisites:**
 - Must have already run `/generate-docs wiki` to generate pages in `docs/wiki/`
-- Wiki MCP server must be configured in `~/dev-toolkit/mcp-config.json`
+- Wiki MCP server must be configured in `/srv/dev/tools/dev-toolkit/mcp-config.json`
 - Wiki must be accessible at configured location (SMB mount at `/mnt/machine11/mycloud/apps/mkdocs`)
 
 #### Process
@@ -244,7 +244,7 @@ Scan existing wiki via subprocess to understand current taxonomy.
 **Execute via Bash:**
 ```bash
 claude -p "Use mcp__wiki__list_pages() to list all wiki pages. Group them by top-level folder (projects/, homelab/, reference/, campaigns/, logs/). For each top-level folder, show the second-level subdirectories (subtypes). Format as: Bucket > Subtype > (count of pages)" \
-  --mcp-config ~/dev-toolkit/mcp-config.json \
+  --mcp-config /srv/dev/tools/dev-toolkit/mcp-config.json \
   --strict-mcp-config \
   --dangerously-skip-permissions \
   --print
@@ -455,14 +455,14 @@ Run deployment via Bash tool:
 ```bash
 cd {project-path} && \
 claude -p "{deployment-prompt}" \
-  --mcp-config ~/dev-toolkit/mcp-config.json \
+  --mcp-config /srv/dev/tools/dev-toolkit/mcp-config.json \
   --strict-mcp-config \
   --dangerously-skip-permissions \
   --print
 ```
 
 **Important:**
-- Use `--mcp-config ~/dev-toolkit/mcp-config.json` to load wiki MCP
+- Use `--mcp-config /srv/dev/tools/dev-toolkit/mcp-config.json` to load wiki MCP
 - Use `--strict-mcp-config` to avoid loading other MCP servers
 - Use `--dangerously-skip-permissions` to auto-approve MCP tool usage
 - Use `--print` for non-interactive execution

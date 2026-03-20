@@ -1,0 +1,30 @@
+# Testing configuration for pyproject.toml
+# Copy these sections into your project's pyproject.toml.
+#
+# See: /srv/dev/tools/dev-toolkit/standards/testing.md
+
+[tool.pytest.ini_options]
+# Bare `pytest` runs nothing — you must pass -m unit, -m integration, etc.
+addopts = "-m ''"
+markers = [
+    "unit: Unit tests — no external service contact",
+    "integration: Integration tests — may contact services",
+    "db: Tests involving database operations",
+    "auth: Tests involving authentication",
+]
+filterwarnings = [
+    "error",
+]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.",
+]

@@ -2,7 +2,7 @@
 
 Reference implementation of the dev-toolkit logging standard using structlog.
 
-**See:** `~/dev-toolkit/standards/logging.md` for the complete specification.
+**See:** `/srv/dev/tools/dev-toolkit/standards/logging.md` for the complete specification.
 
 ## Files
 

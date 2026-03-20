@@ -84,20 +84,35 @@ Create a timestamped markdown file in `.project/archive/sessions/`:
 summary: true
 ```
 
-### 4. Archive Completed Plans
+### 4. Update Feature State
 
-Check `.project/plans/` for any plans with `status: completed`:
+**Update in-progress feature todos:** For features with status `in_progress`:
+- Read `.project/features/<slug>/todo.md`
+- Check off items that were completed during this session
+- Write updated `todo.md` to disk
+
+**Archive completed features:** Scan `.project/features/*/status` for any feature with status `complete`:
+- Move the entire feature bundle directory to `.project/archive/features/<slug>/`
+- Create `.project/archive/features/` if it doesn't exist
+
+**Legacy plans (fallback):** Check `.project/plans/` for any plans with `status: completed`:
 - Read each plan file to check status line
 - If status is "completed", move to `.project/archive/plans/`
-- Use Bash `mv` command: `mv .project/plans/plan-name.md .project/archive/plans/`
 - Create the archive directory if it doesn't exist
 - Skip plans already in archive directory
 
 ### 5. Update Memory Files (heaviest LLM work — last)
 
-Find the project's Claude memory directory:
-- Path pattern: `~/.claude/projects/-<mangled-project-path>/memory/`
-- Read every `.md` file in that directory
+Find the project's Claude memory directory. The path uses a mangled version of the project's absolute path:
+
+```bash
+# Discover the memory directory — don't guess the mangling
+find ~/.claude/projects/ -name "MEMORY.md" -path "*$(basename $(pwd))*" 2>/dev/null
+```
+
+If no result, try listing `~/.claude/projects/` and match by project name substring. If still no match, create the directory structure.
+
+- Read every `.md` file in the memory directory
 - Count total lines across all files
 - Note: `MEMORY.md` is the index file (always loaded into system prompt). Other files are loaded only when MEMORY.md links to them.
 
@@ -126,6 +141,8 @@ Review your full conversation context and update memory files with new knowledge
 - Session-specific narrative ("today we discussed...")
 - Completed task lists
 - Decisions that only matter for historical record (put in session archive instead)
+
+**Memory file organization:** Split into multiple files when a single file exceeds ~150 lines or when topics are clearly independent (e.g., architecture vs. deployment gotchas vs. API patterns). Merge small files (<20 lines) that cover related topics.
 
 **Enforce memory budget — hard cap: 400 lines total** across all memory files.
 
@@ -173,7 +190,7 @@ Show the checkpoint completion banner with memory budget info:
 
 ## Notes
 
-- Does NOT modify status.md (that is a working file)
 - The context tape is the most critical artifact — it's written first because it cannot be reconstructed after context compaction
 - If checkpoint is interrupted after the tape is written, `/checkpoint-resume` can finish the job from a fresh session
 - If memory files don't exist yet, this is a great time to bootstrap them from conversation context
+- Todo updates happen here because checkpoint is the formal "end of session" — it ensures the durable copy on disk matches what was actually done

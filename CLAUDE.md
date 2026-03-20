@@ -11,7 +11,7 @@ Dev-toolkit provides project lifecycle tools for Claude Code workflows.
 ## Directory Structure
 
 ```
-~/dev-toolkit/
+/srv/dev/tools/dev-toolkit/
 ├── .project/                     # Toolkit's own project state
 ├── bin/                          # Stable CLI tools (the contracts)
 ├── templates/                    # Project scaffolding
@@ -45,7 +45,10 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/project-status` - Generate comprehensive project status report
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
+- `/frontend` - Load frontend design skill for the session
 - `/ideas` - Capture, list, and promote ideas
+- `/observability-audit` - Audit project observability against the standard
+- `/security-audit` - Security audit with static analysis + Claude triage
 
 ---
 
@@ -57,7 +60,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 
 ```bash
 dev init <name>           # Create new project
-dev update-schema         # Migrate project.yaml to latest schema
+dev upgrade               # Update project to current dev-toolkit standards
 dev archive [path]        # Archive project
 ```
 
@@ -69,12 +72,19 @@ Deployment is handled by each project's own `./deploy` script. See `standards/de
 my-project/
 ├── .project/
 │   ├── project.yaml      # Project identity (slim)
-│   ├── plans/             # Active implementation plans
+│   ├── features/          # Active feature bundles
+│   │   └── <slug>/        # One dir per feature
+│   │       ├── discovery.md
+│   │       ├── plan.md
+│   │       ├── todo.md
+│   │       └── status     # discovered | planned | in_progress | complete
+│   ├── plans/             # Legacy implementation plans
 │   └── archive/           # Historical records
 │       ├── sessions/      # Slim session summaries
 │       ├── contexts/      # Full context tapes
 │       ├── plans/         # Completed plans
-│       ├── discoveries/   # Archived discoveries
+│       ├── discoveries/   # Archived discoveries (legacy)
+│       ├── features/      # Archived feature bundles
 │       ├── reviews/       # Code review reports
 │       ├── audits/        # Audit reports
 │       └── ideas/         # Captured ideas
@@ -129,6 +139,7 @@ created: <date>
 - Deployment: `standards/deployment.md`
 - Docker/infra: `standards/docker.md`
 - Logging: `standards/logging.md`
+- Security: `standards/security.md`
 - Project structure: `standards/project-structure.yaml`
 - Schemas: `standards/schemas/`
 - Templates: `standards/templates/`

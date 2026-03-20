@@ -1,412 +1,204 @@
 # Upgrade Toolkit
 
-**Purpose:** Update project to current dev-toolkit standards. Scans, fixes, and refreshes commands in one step.
+**Purpose:** Update project to current dev-toolkit standards. Two-phase: mechanical fixes via `dev upgrade`, then content analysis and suggestions from Claude.
 
 ---
 
-## What It Does
+## What This Command Does
 
-1. **Scan** - Check project structure (dirs, files, templates, schema)
-2. **Fix** - Create missing dirs, copy missing files, update templates/schema
-3. **Refresh** - Delete all commands, regenerate as pointers to dev-toolkit standards
+### Phase 1: Run `dev upgrade`
 
----
+Execute `/srv/dev/tools/dev-toolkit/bin/dev upgrade` from the project root. This handles all structural fixes:
+- Creates missing directories
+- Migrates deprecated directories to archive
+- Removes deprecated files (backlog.md, session.yaml, schema_version, etc.)
+- Fixes .gitignore entries
+- Updates templates
+- Ensures required keys exist in project.yaml
+- Refreshes all command pointers
 
-## Execution
+Read the output. If it reports errors, stop and resolve them before proceeding.
 
-### 1. Check Project Type
+### Phase 2: Content Analysis
 
-```
-.project/project.yaml exists?
-.claude/commands/ exists?
-```
+After `dev upgrade` completes, perform these judgment-based checks.
 
-- **Both exist** → Standard upgrade
-- **Either missing** → Legacy project (full setup)
-
----
-
-## Standard Upgrade
-
-### 2. Check & Fix Directories
-
-**Required directories:** (from `~/dev-toolkit/standards/project-structure.yaml`)
-- `.project/plans`
-- `.project/archive/sessions`
-- `.project/archive/contexts`
-- `.project/archive/plans`
-- `.project/archive/discoveries`
-- `.project/archive/reviews`
-- `.project/archive/audits`
-- `.project/archive/ideas`
-- `.claude/commands`
-- `.claude/hooks`
-- `.claude/templates`
-
-**Deprecated directories:**
-- `.project/checkpoints`
-- `.project/sessions` (moved to `.project/archive/sessions`)
-- `.project/discoveries` (moved to `.project/archive/discoveries`)
-- `.project/reviews` (moved to `.project/archive/reviews`)
-- `.project/ideas` (moved to `.project/archive/ideas`)
-
-```bash
-# Create missing
-for dir in <required>; do
-  [[ ! -d "$dir" ]] && mkdir -p "$dir" && echo "✓ Created $dir"
-done
-
-# Handle deprecated — migrate contents if non-empty
-for old_dir in sessions discoveries reviews ideas; do
-  if [[ -d ".project/$old_dir" ]]; then
-    if [[ -n "$(ls -A .project/$old_dir 2>/dev/null)" ]]; then
-      mv .project/$old_dir/*.md .project/archive/$old_dir/ 2>/dev/null || true
-      echo "✓ Migrated .project/$old_dir/ → .project/archive/$old_dir/"
-    fi
-    rmdir ".project/$old_dir" 2>/dev/null && echo "✓ Removed empty .project/$old_dir" || echo "⚠ .project/$old_dir has remaining contents - review manually"
-  fi
-done
-
-# Handle checkpoints (very old)
-if [[ -d ".project/checkpoints" ]]; then
-  if [[ -z "$(ls -A .project/checkpoints)" ]]; then
-    rmdir ".project/checkpoints" && echo "✓ Removed empty .project/checkpoints"
-  else
-    echo "⚠ .project/checkpoints has contents - review manually"
-  fi
-fi
-```
-
-### 3. Check & Fix Files
-
-**Required files:**
-- `.project/project.yaml`
-- `CLAUDE.md`
-- `README.md`
-- `.gitignore`
-
-**Removed files:**
-- `.project/session.yaml` — delete if present (knowledge lives in session summaries and memory files now)
-- `.project/sessions/latest-summary.md` — delete if present (startup sorts archive/sessions/ by filename)
-
-For missing required files, copy from templates and substitute placeholders.
-
-### 4. Check & Fix Deploy Script
-
-Check if `./deploy` exists at the project root.
+#### 2a. Deploy Script
 
 **If `./deploy` exists:**
-- Grep for `local)` to verify it handles the `local` mode. If missing, note it in the report as a gap — do **not** auto-modify the existing script.
+- Read the script
+- Check against the deployment standard compliance checklist:
+  - Uses `set -e`?
+  - Derives `SCRIPT_DIR` from `BASH_SOURCE`?
+  - Accepts `local|dev|prod` + `--no-build|stop|clean`?
+  - Stubs unimplemented modes with message + `exit 1`?
+  - Uses `docker compose up -d` (not `restart`)?
+  - No `ports:` in compose files?
+  - Health check uses Traefik URL (not localhost)?
+  - Prints log command after deploy?
+- Report gaps with specific fix suggestions
+- Do NOT auto-modify the script — report only
 
-**If `./deploy` is missing:**
+**If `./deploy` does not exist:**
+- Check if `Dockerfile` exists
+- If yes: "Deploy script missing. This project has a Dockerfile and likely needs a deploy script. Run `/discovery` or create one manually per the deployment standard."
+- If no Dockerfile: "No deploy script or Dockerfile. If this project doesn't need containerized deployment, this is fine."
 
-Gather required data:
-1. Read `.project/project.yaml` for: `service_name`, `type`, and the `deployments` block
-2. Check if `Dockerfile` exists at the project root
+#### 2b. Observability
 
-**If all data is available** (`deployments` block present in project.yaml, `Dockerfile` exists):
-- Generate `./deploy` following `~/dev-toolkit/standards/deployment.md` (standalone compose model)
-- Derive `PROD_HOST`, ports, URLs, and targets from the `deployments` block
-- Include `local`, `dev`, and `prod` modes — stub `local` with a helpful message and `exit 1` (do not include Traefik rule generation or other infrastructure concerns)
-- Make the script executable: `chmod +x ./deploy`
+Check whether the project meets the observability standard.
 
-**If data is missing**, stop and ask before generating:
+**Tier detection:**
+- Read `project.yaml` for `observability.tier` (values: `standard` or `traced`)
+- If not present: assume standard tier, recommend adding the field
 
-```
-Missing data needed to generate deploy script:
+**Standard tier compliance (all projects):**
+- Is `structlog` in dependencies (requirements.txt, pyproject.toml, or package.json)?
+- Does a logging configuration module exist? (look for files named `logging_config.py`, `observability.py`, or similar in src/)
+- If logging config exists: does it use structlog with JSON output?
+- Flag `print()` usage in source files — note that CLI output (help text, user-facing messages) is exempt
+- Flag `logging.basicConfig()` usage
 
-1. Does this project have a Dockerfile? [yes/no]
-   (no = local-only or non-containerized; deploy script may not be needed)
+**Traced tier compliance (if tier is `traced`):**
+- Everything from standard tier, plus:
+- Is `opentelemetry-api` in dependencies?
+- Are OTel SDK packages in dependencies? (`opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`)
+- Are instrumentation packages present for the framework in use? (e.g., `opentelemetry-instrumentation-fastapi`)
+- Is there a TracerProvider configuration?
+- Is the trace-context structlog processor present?
 
-2. [if Dockerfile] What ports does the service use?
-   Prod port: ____
-   Dev port:  ____
+**Severity calibration:**
+- Missing structlog entirely (no structured logging at all) → **HIGH**
+- Traced tier project missing OTel SDK or trace-context processor → **HIGH** (these are required for traced tier)
+- Standard tier project without structlog JSON output configured → **MEDIUM**
+- Standard tier project without opentelemetry-api → not a finding (it's optional for standard tier)
+- print() usage for actual logging (not CLI output) → **MEDIUM**
+- Missing `observability.tier` in project.yaml → **LOW** (recommend adding it)
 
-3. [if Dockerfile] Does prod target machine_11 (default) or machine_12 (GPU/local)?
+**Tier mismatch detection:** If a project is standard tier but appears to make HTTP calls to other internal services (grep for internal hostnames like `*.local.fbnapps.com` in source), note: "This project may benefit from traced tier — it appears to communicate with other internal services."
 
-4. Does `local` mode apply?
-   (i.e., can it run directly without Docker, e.g. `exec python app.py`?)
-   If yes, what is the run command?
-```
+**Recommendations (no severity):**
+- Standard tier project adding opentelemetry-api for passive trace-readiness
+- Adding `observability.tier` to project.yaml
 
-After receiving answers, generate the script accordingly.
+#### 2c. Testing
 
-### 5. Migrate Legacy Session Files
+Check whether the project meets the testing standard.
 
-**Detect old session format:**
+**Framework and config:**
+- Is `pytest` in dependencies (requirements.txt, pyproject.toml)?
+- Does `pyproject.toml` have `[tool.pytest.ini_options]` with `addopts = "-m ''"` and marker definitions?
+- Does a root `conftest.py` exist with marker registration?
 
-Check if `.project/session.yaml` exists — it is now deprecated and should be removed.
+**Coverage config:**
+- Is `pytest-cov` in dependencies?
+- Does `[tool.coverage.report]` have `fail_under = 85`?
 
-```bash
-if [[ -f .project/session.yaml ]]; then
-  # Preserve any useful state before deletion
-  if grep -q 'blockers:' .project/session.yaml; then
-    echo "⚠ session.yaml has blockers — review before removing"
-    cat .project/session.yaml
-  fi
-  rm .project/session.yaml
-  echo "✓ Removed deprecated session.yaml"
-fi
+**Marker compliance (sampling):**
+- Scan test files for test functions/classes — do they have `@pytest.mark.unit` or `@pytest.mark.integration`?
+- Check a representative sample (up to 5 test files), not every file
 
-# Remove latest-summary.md pointer if present
-rm -f .project/sessions/latest-summary.md 2>/dev/null
-rm -f .project/archive/sessions/latest-summary.md 2>/dev/null
-```
+**Required dependency:**
+- Is `pytest-mock` in dependencies? (required for all projects)
 
-Check if `.project/status.yaml` exists (old separate status tracking).
+**Severity calibration:**
+- No pytest in dependencies → **HIGH**
+- No `conftest.py` with marker registration → **HIGH**
+- No `addopts = "-m ''"` in pytest config → **HIGH** (bare pytest would run unmarked tests)
+- Tests without markers (in sampled files) → **MEDIUM**
+- Missing `pytest-cov` or coverage config → **MEDIUM**
+- Missing `pytest-mock` → **LOW**
 
-```bash
-if [[ -f .project/status.yaml ]]; then
-  timestamp=$(date +%Y-%m-%d-%H%M)
-  mv .project/status.yaml .project/archive/sessions/legacy-status-${timestamp}.yaml
-  echo "✓ Archived old status.yaml to archive/sessions/"
-  echo "  Note: status.yaml is deprecated - use plans in .project/plans/ for active work tracking"
-fi
-```
+#### 2d. Project YAML Content
 
-### 6. Check & Fix Gitignore
+Read `.project/project.yaml` and check for stale or incorrect content:
 
-Ensure `.gitignore` has required entries for ephemeral project files:
+- **Machine names:** Flag `machine_11`, `machine_12`, `machine_13` — suggest `m11`, `m12`, `m13`
+- **Old deployment format:** Flag `deployments:` with `target:`, `dev_port:` keys (old format) — suggest migration to current format with `traefik_hostname` pattern
+- **Missing observability block:** If not present, suggest adding:
+  ```yaml
+  observability:
+    tier: standard  # or traced if project participates in cross-service communication
+  ```
 
-```bash
-required_entries=(
-  ".project/archive/sessions/"
-  ".project/archive/contexts/"
-)
+Present suggested edits and ask for approval before making changes.
 
-for entry in "${required_entries[@]}"; do
-  if ! grep -qxF "$entry" .gitignore 2>/dev/null; then
-    echo "$entry" >> .gitignore
-    echo "✓ Added $entry to .gitignore"
-  fi
-done
+#### 2e. CLAUDE.md
 
-# Remove old entries if present
-old_entries=(
-  ".project/sessions/"
-  ".project/session.yaml"
-  ".project/status.md"
-  ".project/backlog.md"
-)
+Read the project's `CLAUDE.md` and check:
 
-for entry in "${old_entries[@]}"; do
-  if grep -qxF "$entry" .gitignore 2>/dev/null; then
-    sed -i "\|^${entry}$|d" .gitignore
-    echo "✓ Removed old $entry from .gitignore"
-  fi
-done
-```
+- Does it reference commands that no longer exist? (`/project-status`, `/generate-docs`)
+- Does it reference commands that now exist but aren't listed? (`/planning`, `/continue-build`, `/frontend`)
+- Does the workflow section match the current lifecycle? (discovery → planning → build → continue-build → checkpoint → code-review)
+- Is it still the unmodified seed template? If so, suggest updating based on what the project actually is.
 
-If `.project/status.md` or `.project/backlog.md` are currently tracked, remove them:
+Suggest specific edits. For projects with substantial custom content in CLAUDE.md, be careful to preserve project-specific sections while updating the command list and workflow.
 
-```bash
-for tracked_file in .project/status.md .project/backlog.md; do
-  if git ls-files --error-unmatch "$tracked_file" &>/dev/null; then
-    git rm --cached "$tracked_file"
-    echo "✓ Removed $tracked_file from git tracking"
-  fi
-done
-```
+#### 2f. Unknown Directories
 
-### 7. Check & Fix Templates
-
-Check `.claude/templates/review-checklist.md`:
-- Missing → Copy from `~/dev-toolkit/standards/templates/review-checklist.md`
-- Outdated → Update to current version
-
-### 8. Check & Fix Schema
+Scan `.project/` for directories not listed in `project-structure.yaml`:
 
 ```bash
-current=$(cat ~/dev-toolkit/templates/CURRENT_SCHEMA_VERSION)
-project=$(yq e '.schema_version' .project/project.yaml)
-
-if [[ "$project" != "$current" ]]; then
-  # Run schema migrations
-  dev update-schema
-fi
+# Find non-standard dirs in .project/
+find .project -maxdepth 1 -type d | sort
 ```
 
-### 9. Refresh Commands
+For each unknown directory (not in required or deprecated lists):
+- Note it in the report
+- Ask: "Not in standard structure — is this project-specific, or should it be removed/archived?"
 
-**Always performed.** Commands are refreshed on every upgrade. All commands are pointers.
+Do not auto-remove. These may be intentional.
 
-```bash
-# Delete all command .md files (will be regenerated as pointers)
-rm -f .claude/commands/*.md
+### Phase 3: Report
 
-# Generate pointer files for all commands
-for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
-  cmd_name=$(basename "$cmd")
-  cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
-  cat > .claude/commands/$cmd_name << EOF
-# $cmd_title
-
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
-EOF
-done
-```
-
-### 10. Report
+Present a combined report:
 
 ```
-Upgrade Complete
+## Upgrade Report: <project-name>
 
-  Project: <name>
-  Schema: 2.0 (current)
-  ┌───────────────┬────────┐
-  │    Area       │ Status │
-  ├───────────────┼────────┤
-  │ Directories   │ OK     │
-  ├───────────────┼────────┤
-  │ Files         │ OK     │
-  ├───────────────┼────────┤
-  │ Deploy script │ OK     │
-  ├───────────────┼────────┤
-  │ Gitignore     │ OK     │
-  ├───────────────┼────────┤
-  │ Templates     │ OK     │
-  ├───────────────┼────────┤
-  │ Schema        │ OK     │
-  ├───────────────┼────────┤
-  │ Commands      │ N      │
-  └───────────────┴────────┘
+### Structural (dev upgrade)
+[paste dev upgrade output summary]
 
-Changes:
-  ✓ Migrated .project/sessions/ → .project/archive/sessions/
-  ✓ Removed deprecated session.yaml
-  ✓ Updated .gitignore entries
-  ✓ Updated schema to 2.0
-  ✓ Refreshed N commands
+### Deploy Script
+[conformance status + gaps]
+
+### Observability
+[compliance status + gaps]
+
+### Testing
+[compliance status + gaps]
+
+### Project YAML
+[suggested edits, if any]
+
+### CLAUDE.md
+[suggested updates, if any]
+
+### Non-Standard Directories
+[list, if any]
+
+### Recommended Actions
+1. [highest priority fix]
+2. [next fix]
+...
 ```
 
-If nothing changed:
-```
-Upgrade Complete
-
-  Project: <name>
-  Schema: 2.0 (current)
-
-  All checks passed. Commands refreshed (N files).
-```
-
----
-
-## Legacy Project Upgrade
-
-For projects without dev-toolkit structure:
-
-### 2. Create Full Structure
-
-```bash
-# Directories
-mkdir -p .project/plans
-mkdir -p .project/archive/{sessions,contexts,plans,discoveries,reviews,audits,ideas}
-mkdir -p .claude/{commands,hooks,templates}
-
-# Templates
-cp ~/dev-toolkit/standards/templates/review-checklist.md .claude/templates/review-checklist.md
-
-# Project files
-cp ~/dev-toolkit/standards/schemas/project.yaml .project/project.yaml
-# Substitute: {{NAME}}, {{SERVICE_NAME}}, {{DATE}}
-
-cp ~/dev-toolkit/templates/seed/CLAUDE.md ./CLAUDE.md
-cp ~/dev-toolkit/templates/seed/.gitignore ./.gitignore
-```
-
-### 3. Generate Command Pointers
-
-```bash
-# Generate pointer files for all commands
-for cmd in ~/dev-toolkit/standards/commands/pointers/*.md; do
-  cmd_name=$(basename "$cmd")
-  cmd_title=$(basename "$cmd" .md | sed 's/-/ /g; s/\b\w/\u&/g')
-  cat > .claude/commands/$cmd_name << EOF
-# $cmd_title
-
-See: ~/dev-toolkit/standards/commands/pointers/$cmd_name
-EOF
-done
-```
-
-### 4. Scan for Existing Documents
-
-Look for markdown files that might be discovery/plan documents:
-
-```bash
-find . -maxdepth 2 -name "*.md" -not -path "./.project/*" -not -path "./.claude/*"
-```
-
-For each file found:
-- Read content
-- Classify as: DISCOVERY / PLAN / HYBRID / OTHER
-- Suggest migration location
-
-```
-Found existing documents:
-
-  ARCHITECTURE.md → Looks like discovery
-    Suggest: mv to .project/archive/discoveries/YYYY-MM-DD-architecture.md
-
-  TODO.md → Looks like plan
-    Suggest: mv to .project/plans/YYYY-MM-DD-todo.md
-
-  NOTES.md → Hybrid (has both discovery and plan content)
-    Suggest: Review manually
-
-Move these files? (y/n/skip each)
-```
-
-### 5. Report
-
-```
-Legacy Upgrade Complete
-
-  Project: <name>
-
-  Created:
-    ✓ .project/ structure (plans + archive subtree)
-    ✓ .claude/ structure (3 directories)
-    ✓ project.yaml
-    ✓ N command files
-
-  Migrated:
-    ✓ ARCHITECTURE.md → .project/archive/discoveries/...
-
-  Skipped:
-    - NOTES.md (hybrid - review manually)
-
-  Next: Run /discovery to set project type
-```
+Ask user which suggestions to apply before making any changes.
 
 ---
 
 ## Error Handling
 
-**Hook blocks file operation:**
-- STOP execution
-- Tell user:
-  ```
-  I need you to run this command before I can continue:
-
-  <the blocked command with full absolute paths>
-
-  Tell me to "continue" when complete.
-  ```
-- Wait for user to say "continue"
-- Resume from where you left off
-
-**Do NOT:**
-- Work around the hook with alternative commands
-- Skip the blocked step
-- Continue with other items
+**If `dev upgrade` fails:**
+- Show the error output
+- Do not proceed to Phase 2
 
 ---
 
 ## Important
 
-- **Single command** - No separate audit step needed
-- **Idempotent** - Safe to run multiple times
-- **Commands always refreshed** - Every upgrade gets latest commands
-- **Git is your safety net** - Use `git diff` to review changes
-- **upgrade-toolkit is a pointer** - Always runs latest version from dev-toolkit
+- **Two-phase design:** `dev upgrade` handles structure, this command handles content
+- **Non-destructive:** All content changes are suggestions presented for approval
+- **Idempotent:** Safe to run multiple times — `dev upgrade` is idempotent, and content checks just re-evaluate
+- **Commands always refreshed:** `dev upgrade` wipes and regenerates all command pointers every run
+- **Git is your safety net:** Use `git diff` to review all changes before committing

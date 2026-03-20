@@ -12,7 +12,7 @@ Spawn a subagent with `allowed_tools` to request wiki MCP access instead of assu
 
 ### Implementation
 
-Update `~/dev-toolkit/standards/doc-types/wiki.md` Step 7 (Execute Deployment) to spawn a deployment subagent:
+Update `/srv/dev/tools/dev-toolkit/standards/doc-types/wiki.md` Step 7 (Execute Deployment) to spawn a deployment subagent:
 
 ```markdown
 Task:
