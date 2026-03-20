@@ -278,3 +278,23 @@ Organized by severity (CRITICAL first, then HIGH, MEDIUM, LOW). Each finding has
 
 ### 5. Recommendations
 Prioritized by impact. What to fix first, what can wait.
+
+---
+
+## Offer Remediation
+
+After presenting the report, display:
+
+```
+Would you like me to generate a remediation plan?
+```
+
+**Do NOT begin any remediation work.** Wait for explicit approval.
+
+If approved, produce `.project/plans/code-review-remediation-plan.md` with:
+
+1. Findings ordered by severity (CRITICAL first, then HIGH, MEDIUM, LOW)
+2. Related changes grouped together (e.g., all security fixes in one group, all test gaps in another)
+3. Concrete, actionable steps — specific files, specific lines, specific code changes
+4. Effort flags: **[breaking]** if it changes API behavior, **[high-effort]** if it touches many files
+5. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
