@@ -53,6 +53,12 @@ Run these checks exhaustively across all source files:
 - Check for logging full request/response bodies (PII risk)
 - Check for hardcoded log levels instead of environment-driven config
 
+**Pydantic log schema model (MANDATORY — HIGH severity if missing):**
+- Check for a Pydantic model defining the app's context field schema — look in `<app>/log_schema.py`, `<app>/models/log_schema.py`, or grep for a BaseModel subclass with "Log" in the name
+- If NO model exists: **HIGH** severity finding. Stop here for this check — the model must exist before field schema compliance can be meaningfully assessed
+- If a model exists: verify that ALL context fields used in log statements across the codebase are declared in the model. Fields logged but not in the model are **MEDIUM** severity (schema drift)
+- Verify that log statements use `.model_dump()` (or equivalent) to produce the namespace dict, not hand-constructed dicts — hand-constructed dicts bypass validation entirely
+
 **Field schema compliance:**
 - Scan all log statements and catalog every field name used
 - Cross-reference against the standard's field schema (required, auto-injected, optional groups)
@@ -111,6 +117,7 @@ Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with th
 **Date:** YYYY-MM-DD
 **Auditor:** Claude (automated)
 **Standard:** standards/observability.md
+**Commit:** <short-sha from `git rev-parse --short HEAD`>
 
 ## Project Info
 
@@ -128,6 +135,9 @@ Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with th
 | No f-string log messages | ✅ / ⚠️ / ❌ | N violations found |
 | No print() logging | ✅ / ⚠️ / ❌ | N violations found |
 | No direct structlog.configure() | ✅ / ❌ | |
+| Pydantic log schema model exists | ✅ / ❌ | file:path or MISSING |
+| All context fields declared in model | ✅ / ⚠️ / ❌ | N undeclared fields |
+| Log statements use model_dump() | ✅ / ⚠️ / ❌ | N hand-constructed dicts |
 | Tier declared in project.yaml | ✅ / ❌ | |
 | No PII/secrets in logs | ✅ / ⚠️ / ❌ | |
 | Context fields use namespaced pattern | ✅ / ⚠️ / ❌ / n/a | N flat context fields found |

@@ -43,6 +43,10 @@ Check the project's virtual environment for required security tools:
 
 4. If ruff is present but `"B"` is not in select, note as LOW finding (bugbear rules recommended but not security-critical).
 
+### Execution Notes
+
+**Tool exit codes:** ruff, bandit, and pip-audit exit with code 1 when findings are present (normal behavior). Do NOT run these tools in parallel within the same batch — one exit code 1 will cancel all sibling calls. Run each scanner as a separate sequential tool call instead.
+
 ### Phase 2: Ruff Scan (Primary)
 
 Run ruff with security-relevant rule sets:
@@ -201,6 +205,7 @@ Write the report to `.project/reviews/YYYY-MM-DD-security-audit.md` with this st
 **Auditor:** Claude (automated)
 **Standard:** standards/security.md
 **Classification:** sensitive-data | standard | undeclared
+**Commit:** <short-sha from `git rev-parse --short HEAD`>
 
 ## Tooling Status
 

@@ -43,6 +43,59 @@ Fields from these groups stay at the top level. Any field not in a group is push
 
 ---
 
+## Pydantic Log Schema Model — MANDATORY
+
+**Every application that uses structured logging MUST define a Pydantic model for its log schema.** No exceptions. This is not optional, not "nice to have," not "we'll get to it later." If the app logs structured data, it has a Pydantic model that declares every context field it uses. Period.
+
+This document describes the field layout and namespacing rules. The Pydantic model is how your app **enforces** them. Without a model, context fields are ad-hoc strings scattered across your codebase with zero validation — typos silently break Alloy extraction, fields drift between modules, and nobody knows what the app actually logs until they grep for it.
+
+### What the Model Declares
+
+The model defines the app's **context namespace schema** — every field that will appear under the app's namespace key in `context`. Example:
+
+```python
+from pydantic import BaseModel
+
+class FinSyncLogContext(BaseModel):
+    """Schema for all finsync.* context fields in log output."""
+    status: str
+    synced: str | None = None
+    provider: str | None = None
+    accounts_processed: int | None = None
+    error_detail: str | None = None
+```
+
+Usage:
+
+```python
+ctx = FinSyncLogContext(status="partial", synced="simplefin, teller")
+log.info("Sync complete", finsync=ctx.model_dump(exclude_none=True))
+```
+
+### Rules
+
+1. **One model per app** — defines the complete set of context fields the app uses
+2. **All context fields must be in the model** — if it's not in the model, it doesn't get logged as context
+3. **Use the model when logging** — call `.model_dump()` to produce the namespace dict, not hand-constructed dicts
+4. **Keep the model in a discoverable location** — `<app>/log_schema.py` or `<app>/models/log_schema.py`
+5. **The model IS the documentation** — field names, types, optionality, and descriptions are all in one place
+
+### Why This Exists
+
+Without a Pydantic model:
+- Context fields are scattered strings with no validation — typos are silent
+- No single place to see what the app logs — you have to grep every log statement
+- Alloy pipeline declarations and actual log output drift apart with no detection
+- New developers have no idea what fields exist or what types they expect
+
+With a Pydantic model:
+- Fields are validated at log time — typos blow up immediately
+- The model is the single source of truth for the app's log schema
+- Alloy pipeline declarations can be verified against the model
+- Audit commands can check model completeness programmatically
+
+---
+
 ## Namespaced Context Pattern
 
 App-specific structured data MUST use the app name as a namespace key. The schema enforcement processor places the entire object under `context`, producing a nested structure that the Alloy ingestion pipeline can extract as structured metadata.

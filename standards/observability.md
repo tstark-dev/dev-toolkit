@@ -206,6 +206,12 @@ If you find yourself consistently using a field across projects and querying on 
 
 This is intentional friction — the schema grows deliberately, not accidentally.
 
+### Pydantic Log Schema Model — MANDATORY
+
+Every application MUST define a Pydantic model declaring its complete context field schema. This is not optional. The model lives at `<app>/log_schema.py` (or `<app>/models/log_schema.py`) and declares every field that will appear under the app's namespace key in `context`. Context fields that are not declared in the model do not get logged. See `standards/structured-logging-schema.md` for the full specification, model structure, and usage patterns.
+
+Code review and audit commands treat a missing Pydantic log schema model as a **HIGH** severity finding. If the app uses structured logging, it has a model. No exceptions.
+
 ### Namespaced Context Fields
 
 For app-specific structured data, use the app name as a namespace key when logging. The schema enforcement processor will place the entire object under `context`:
