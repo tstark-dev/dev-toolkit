@@ -124,10 +124,12 @@ Work through the consolidated plan group by group:
    Group N complete (X/Y items done)
    ```
 
-3. **If a fix fails or reveals complications:**
-   - Note what happened
-   - Skip it and continue with remaining items
-   - Report skipped items at the end
+3. **Execute every item.** Do not skip items because they are `[high-effort]`, `[breaking]`, or seem low-value. Those flags are for **ordering**, not for skipping. The only valid reason to skip an item is if it is **technically impossible** in this context (e.g., requires changes in a different repository that is not accessible). If an item is genuinely impossible, note why and continue — but "this would require writing a lot of code" is never a valid skip reason.
+
+4. **If a fix fails or reveals complications:**
+   - Attempt to fix the complication
+   - Only skip if truly blocked (missing access, circular dependency, external system required)
+   - Report any skipped items at the end with specific reasons
 
 4. **After all groups are done**, run the project's test suite if one exists:
    ```bash
@@ -183,8 +185,9 @@ The project is ready for fresh audits to verify the fixes.
 
 ## Constraints
 
+- **Execute everything.** Every item in the audit plans must be attempted. `[high-effort]` and `[breaking]` are ordering hints, not permission to skip. "This would take a lot of work" is not a valid skip reason — the user already decided this work needs to happen when they approved the execution plan.
 - **Audit plans are the source of truth.** Do not invent additional fixes beyond what the plans specify. If you notice something while working, note it but don't fix it — the next audit cycle will catch it.
 - **Do not re-run audits.** The user will do that themselves after this command completes.
 - **Archive everything.** Even partially-resolved plans get archived — skipped items will surface in the next audit cycle.
 - **Preserve git hygiene.** Do not commit during execution. The user decides when to commit.
-- **Report skipped items clearly.** If something couldn't be fixed, the user needs to know why so they can address it manually or accept the finding in the next audit.
+- **Skips require justification.** The only valid skip reasons are: requires changes in an inaccessible repository, blocked by a circular dependency, or requires external system access that isn't available. Effort, complexity, and perceived value are never valid skip reasons.
