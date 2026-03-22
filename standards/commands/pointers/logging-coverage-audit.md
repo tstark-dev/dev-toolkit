@@ -90,66 +90,17 @@ Flag:
 - **Error for handled cases** — `error` used for situations that are actually handled gracefully (LOW)
 - **Missing outcome pairing** — an `info` log for "started X" without a corresponding "completed/failed X" (HIGH)
 
-### Phase 3: Present Report
+### Phase 3: Present Report (Conversation Only)
 
-Write the report to `.project/reviews/YYYY-MM-DD-logging-coverage-audit.md` with this structure:
+Display the full report **in the conversation** — do NOT write it to disk. Include:
 
-```markdown
-# Logging Coverage Audit: <project-name>
+- Project info (archetype, source files scanned, log statements found)
+- Coverage summary table (category | status | notes)
+- Findings by severity (CRITICAL/HIGH/MEDIUM/LOW) with each finding showing: location, issue, rationale, fix recommendation with example log statement
+- Level discipline report (overall assessment + misclassifications found)
+- Overall assessment (coverage + level discipline + summary)
 
-**Date:** YYYY-MM-DD
-**Auditor:** Claude (automated)
-**Methodology:** Judgment-based heuristic analysis
-**Commit:** <short-sha from `git rev-parse --short HEAD`>
-
-## Project Info
-
-**Archetype:** API | Worker | Sync job | Data pipeline | CLI tool
-**Source files scanned:** N
-**Log statements found:** N
-
-## Coverage Summary
-
-| Category | Status | Notes |
-|----------|--------|-------|
-| Error handlers | ✅ / ⚠️ / ❌ | X of Y catch blocks have logging |
-| External calls | ✅ / ⚠️ / ❌ | X of Y call sites have failure logging |
-| State transitions | ✅ / ⚠️ / ❌ / n/a | |
-| Retry / backoff | ✅ / ⚠️ / ❌ / n/a | |
-| Queue / batch | ✅ / ⚠️ / ❌ / n/a | |
-| Scheduled tasks | ✅ / ⚠️ / ❌ / n/a | |
-
-## Findings by Severity
-
-### CRITICAL
-[findings — silent exception handlers, swallowed errors]
-
-### HIGH
-[findings — external calls with no failure logging, unpaired start/outcome logs]
-
-### MEDIUM
-[findings — significant paths with no logging, debug detail at info level, info in loops]
-
-### LOW
-[findings — over-logging at info, missing debug in complex logic, minor pairing gaps]
-
-Each finding:
-- **Location:** file:line
-- **Issue:** what's wrong
-- **Rationale:** why this matters for debugging/operations
-- **Fix:** specific recommendation with example log statement
-
-## Level Discipline Report
-
-**Overall:** Clean | Minor Issues | Needs Work
-[Summary of info vs debug usage, misclassifications found]
-
-## Overall Assessment
-
-**Coverage:** Good | Adequate | Gaps Found | Significant Gaps
-**Level Discipline:** Clean | Minor Issues | Needs Work
-[2-4 sentence summary]
-```
+This is the detailed investigative view. The user sees everything here. Only the actionable remediation items persist to disk (Phase 4).
 
 **Severity calibration:**
 
@@ -160,15 +111,40 @@ Each finding:
 | MEDIUM | Significant paths with no logging; debug detail at info level |
 | LOW | Over-logging at info; missing debug in complex logic; minor pairing gaps |
 
-### Phase 4: Generate Remediation Plan
+### Phase 4: Write Audit Plan
 
-After presenting the report, immediately generate `.project/plans/logging-coverage-remediation-plan.md` with:
+Create `.project/audits/` if it doesn't exist, then write `.project/audits/logging-coverage.md`:
 
-1. Changes ordered by priority (CRITICAL first, then HIGH, MEDIUM, LOW)
-2. Related changes grouped together (e.g., all "add error logging to except blocks" in one group)
-3. Concrete, actionable steps — specific files, specific lines, specific code changes with example log statements
-4. Effort flags: mark any change as **[high-effort]** if it touches many files
-5. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it` if integrated later
+```markdown
+# Logging Coverage Audit: <project-name>
+
+**Date:** YYYY-MM-DD
+**Commit:** <short-sha>
+**Assessment:** Good | Adequate | Gaps Found | Significant Gaps
+**Findings:** N critical, N high, N medium, N low
+
+## Remediation
+
+### CRITICAL
+- [ ] [CRITICAL] Description — `file:line` — rationale — fix guidance with example log statement
+- [ ] ...
+
+### HIGH
+- [ ] [HIGH] Description — `file:line` — rationale — fix guidance
+- [ ] ...
+
+### MEDIUM
+- [ ] [MEDIUM] Description — `file:line` — fix guidance
+- [ ] ...
+
+### LOW
+- [ ] [LOW] Description — `file:line` — fix guidance
+- [ ] ...
+```
+
+Each checklist item must be self-contained: what's wrong, where, why it matters, and how to fix it with an example log statement. Group related changes together (e.g., all "add error logging to except blocks" in one group). Flag items as **[high-effort]** if they touch many files.
+
+If the audit found zero actionable findings, still write the file with an empty Remediation section — the summary header records that the audit ran.
 
 ## Constraints
 
@@ -183,7 +159,7 @@ After presenting the report, immediately generate `.project/plans/logging-covera
 
 ## Final Output
 
-After the remediation plan is written, end with:
+After the audit plan is written, end with:
 
 ```
 next: run /resolve-audits

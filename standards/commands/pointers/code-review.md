@@ -227,37 +227,21 @@ For each finding:
 
 Be direct and specific. Actionable fixes, not vague suggestions.
 
-## Output Format
+## Output
 
-Create `.project/reviews/YYYY-MM-DD-review.md` with the following sections in order:
+### Present Report (Conversation Only)
 
-### 1. Scope Header
-Branch name, files changed, diff stats (or "Full project review").
-Run `git rev-parse --short HEAD` and include the result as `**Commit:**` in this section.
+Display the full report **in the conversation** — do NOT write it to disk. Include all the following sections:
 
-### 2. Project Assessment
+**1. Scope Header** — Branch name, files changed, diff stats (or "Full project review"). Run `git rev-parse --short HEAD` and include as `**Commit:**`.
 
-Answer these four questions directly, then assign a grade:
+**2. Project Assessment** — Answer these four questions directly, then assign a grade:
 
-```markdown
-## Project Assessment
-
-**Production Readiness:** [Ready | Not Ready | Ready with Caveats]
-[1-2 sentences. "Not ready" if any CRITICAL findings. "Ready with caveats"
-if HIGHs exist but are non-blocking. "Ready" if only MEDIUM/LOW remain.]
-
-**Security Posture:** [Strong | Adequate | Weak]
-[1-2 sentences. "Weak" if hardcoded secrets, injection vectors, or missing
-auth. "Adequate" if minor gaps. "Strong" if no security findings.]
-
-**Standards Compliance:** [Compliant | Partial | Non-compliant]
-[Which standards are met, which aren't. Observability tier, deployment.]
-
-**Best Practices:** [Strong | Adequate | Needs Work]
-[Overall code quality, architecture, error handling, testing.]
-
-**Grade: [A | B | C | D | F]**
-```
+- **Production Readiness:** Ready | Not Ready | Ready with Caveats
+- **Security Posture:** Strong | Adequate | Weak
+- **Standards Compliance:** Compliant | Partial | Non-compliant
+- **Best Practices:** Strong | Adequate | Needs Work
+- **Grade:** A | B | C | D | F
 
 **Grading rubric:**
 
@@ -271,31 +255,43 @@ auth. "Adequate" if minor gaps. "Strong" if no security findings.]
 
 The grade is an opinion — commit to it. Don't hedge with "B/C" or "somewhere between." Pick one.
 
-### 3. Automated Tool Results
-What ran, what was skipped and why.
+**3. Automated Tool Results** — What ran, what was skipped and why.
 
-### 4. Findings
-Organized by severity (CRITICAL first, then HIGH, MEDIUM, LOW). Each finding has severity, location, issue, why, and fix.
+**4. Findings** — Organized by severity (CRITICAL first, then HIGH, MEDIUM, LOW). Each finding has severity, location, issue, why, and fix.
 
-### 5. Recommendations
-Prioritized by impact. What to fix first, what can wait.
+**5. Recommendations** — Prioritized by impact. What to fix first, what can wait.
 
----
+### Write Audit Plan
 
-## Offer Remediation
+After presenting the report in conversation, create `.project/audits/` if it doesn't exist, then write `.project/audits/code-review.md`:
 
-After presenting the report, display:
+```markdown
+# Code Review: <project-name>
 
+**Date:** YYYY-MM-DD
+**Commit:** <short-sha>
+**Assessment:** Grade A-F
+**Findings:** N critical, N high, N medium, N low
+
+## Remediation
+
+### CRITICAL
+- [ ] [CRITICAL] Description — `file:line` — fix guidance
+- [ ] ...
+
+### HIGH
+- [ ] [HIGH] Description — `file:line` — fix guidance
+- [ ] ...
+
+### MEDIUM
+- [ ] [MEDIUM] Description — `file:line` — fix guidance
+- [ ] ...
+
+### LOW
+- [ ] [LOW] Description — `file:line` — fix guidance
+- [ ] ...
 ```
-Would you like me to generate a remediation plan?
-```
 
-**Do NOT begin any remediation work.** Wait for explicit approval.
+Each checklist item must be self-contained: what's wrong, where, and how to fix it. Group related changes together (e.g., all security fixes in one group, all test gaps in another). Flag items as **[breaking]** if they change API behavior or **[high-effort]** if they touch many files.
 
-If approved, produce `.project/plans/code-review-remediation-plan.md` with:
-
-1. Findings ordered by severity (CRITICAL first, then HIGH, MEDIUM, LOW)
-2. Related changes grouped together (e.g., all security fixes in one group, all test gaps in another)
-3. Concrete, actionable steps — specific files, specific lines, specific code changes
-4. Effort flags: **[breaking]** if it changes API behavior, **[high-effort]** if it touches many files
-5. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
+If the review found zero actionable findings, still write the file with an empty Remediation section — the summary header records that the review ran.
