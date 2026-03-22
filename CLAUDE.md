@@ -46,7 +46,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 - `/frontend` - Load frontend design skill for the session
-- `/ideas` - Capture, list, and promote ideas
+- `/idea` - Capture an idea with full context (cross-project)
 - `/logging-coverage-audit` - Qualitative audit of logging coverage and level discipline
 - `/observability-audit` - Audit project observability against the standard
 - `/security-audit` - Security audit with static analysis + Claude triage
