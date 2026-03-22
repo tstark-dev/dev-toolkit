@@ -133,7 +133,7 @@ Work through the consolidated plan group by group:
    ```bash
    .venv/bin/pytest
    ```
-   Report test results. If tests fail, investigate and fix test-related issues before proceeding.
+   **All tests must pass.** There is no concept of "pre-existing" failures — a failed test is a failed test. If any tests fail, investigate and fix them before proceeding to Phase 4. Do not dismiss failures as pre-existing or unrelated.
 
 ### Phase 4: Update In-Place
 
