@@ -42,7 +42,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/checkpoint` - Archive conversation, create context tape, sync memory
 - `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review
-- `/project-status` - Generate comprehensive project status report
+- `/project-status` - Read-only project status dashboard: ideas, features, audit freshness
 - `/generate-docs` - Generate documentation (wiki, overview, codebase)
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 - `/frontend` - Load frontend design skill for the session
@@ -50,7 +50,8 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/logging-coverage-audit` - Qualitative audit of logging coverage and level discipline
 - `/observability-audit` - Audit project observability against the standard
 - `/security-audit` - Security audit with static analysis + Claude triage
-- `/ship-it` - Production readiness gate: runs all audits fresh, tests, and auto-generates remediation plans
+- `/resolve-audits` - Consolidate remediation plans, execute fixes, archive consumed audits
+
 
 ---
 

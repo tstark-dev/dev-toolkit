@@ -53,6 +53,12 @@ Run these checks exhaustively across all source files:
 - Check for logging full request/response bodies (PII risk)
 - Check for hardcoded log levels instead of environment-driven config
 
+**Pydantic log schema model (MANDATORY — HIGH severity if missing):**
+- Check for a Pydantic model defining the app's context field schema — look in `<app>/log_schema.py`, `<app>/models/log_schema.py`, or grep for a BaseModel subclass with "Log" in the name
+- If NO model exists: **HIGH** severity finding. Stop here for this check — the model must exist before field schema compliance can be meaningfully assessed
+- If a model exists: verify that ALL context fields used in log statements across the codebase are declared in the model. Fields logged but not in the model are **MEDIUM** severity (schema drift)
+- Verify that log statements use `.model_dump()` (or equivalent) to produce the namespace dict, not hand-constructed dicts — hand-constructed dicts bypass validation entirely
+
 **Field schema compliance:**
 - Scan all log statements and catalog every field name used
 - Cross-reference against the standard's field schema (required, auto-injected, optional groups)
@@ -62,8 +68,9 @@ Run these checks exhaustively across all source files:
 **Namespaced context compliance:**
 - Read `standards/structured-logging-schema.md` for the field schema and namespaced context pattern rules
 - For all fields that will be pushed to `context`, check whether they use the namespaced pattern (app-specific fields nested under an app namespace dict, not flat kwargs)
-- If the project has a corresponding Alloy pipeline config (check `data/alloy/config.alloy` in the monitoring stack at `/srv/homelab/monitoring/`), cross-reference the `stage.json` expressions for `context.*` extractions against the actual log output structure — flag any mismatch where Alloy expects nested fields but the project logs them flat
 - If `/srv/homelab/monitoring/` is not available as a working directory, skip the Alloy cross-reference and note "Alloy pipeline check skipped — monitoring repo not accessible" in the compliance summary
+- If the monitoring repo IS available but the project has NO Alloy pipeline config at all (no `stage.json` extractions referencing this service's namespace in `data/alloy/config.alloy`): flag as **MEDIUM** severity — the service logs namespaced context fields but they are never extracted as structured metadata. Fix: create a pipeline config declaring `stage.json` extractions for the service's namespace key and its context fields. Reference: `standards/observability.md` Namespaced Context Fields section
+- If the project has a corresponding Alloy pipeline config, cross-reference the `stage.json` expressions for `context.*` extractions against the actual log output structure — flag any mismatch where Alloy expects nested fields but the project logs them flat
 - Flat context fields are MEDIUM severity — they silently break structured metadata extraction in the ingestion pipeline
 
 **Security:**
@@ -111,6 +118,7 @@ Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with th
 **Date:** YYYY-MM-DD
 **Auditor:** Claude (automated)
 **Standard:** standards/observability.md
+**Commit:** <short-sha from `git rev-parse --short HEAD`>
 
 ## Project Info
 
@@ -128,9 +136,13 @@ Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with th
 | No f-string log messages | ✅ / ⚠️ / ❌ | N violations found |
 | No print() logging | ✅ / ⚠️ / ❌ | N violations found |
 | No direct structlog.configure() | ✅ / ❌ | |
+| Pydantic log schema model exists | ✅ / ❌ | file:path or MISSING |
+| All context fields declared in model | ✅ / ⚠️ / ❌ | N undeclared fields |
+| Log statements use model_dump() | ✅ / ⚠️ / ❌ | N hand-constructed dicts |
 | Tier declared in project.yaml | ✅ / ❌ | |
 | No PII/secrets in logs | ✅ / ⚠️ / ❌ | |
 | Context fields use namespaced pattern | ✅ / ⚠️ / ❌ / n/a | N flat context fields found |
+| Alloy pipeline config exists | ✅ / ❌ / n/a | Pipeline present for service namespace |
 | Alloy pipeline matches log structure | ✅ / ⚠️ / ❌ / n/a | N mismatches found |
 | [Traced] configure_observability() used | ✅ / ❌ / n/a | |
 | [Traced] Custom spans present | ✅ / ⚠️ / ❌ / n/a | |
@@ -170,17 +182,9 @@ Each finding:
 [1-3 sentence summary]
 ```
 
-### Phase 6: Offer Remediation
+### Phase 6: Generate Remediation Plan
 
-After presenting the report, display:
-
-```
-Would you like me to generate a remediation plan?
-```
-
-**Do NOT begin any remediation work.** Wait for explicit approval.
-
-If approved, produce `.project/plans/observability-remediation-plan.md` with:
+After presenting the report, immediately generate `.project/plans/observability-remediation-plan.md` with:
 
 1. Changes ordered by priority (CRITICAL first, then HIGH, MEDIUM, LOW)
 2. Related changes grouped together (e.g., all "replace print with logger" changes in one group)
@@ -195,3 +199,11 @@ If approved, produce `.project/plans/observability-remediation-plan.md` with:
 - **Be exhaustive.** Surface partial compliance — a project using `get_logger()` in 8 of 10 modules is ⚠️ Partial, not ✅ Compliant
 - **File and line references required.** Every finding must point to a specific location. "Some files use print()" is not acceptable — list them
 - **No false positives on print().** CLI output, user-facing messages, and script output are exempt per the standard. Only flag `print()` that is clearly being used for logging/debugging
+
+## Final Output
+
+After the remediation plan is written, end with:
+
+```
+next: run /logging-coverage-audit
+```

@@ -233,6 +233,7 @@ Create `.project/reviews/YYYY-MM-DD-review.md` with the following sections in or
 
 ### 1. Scope Header
 Branch name, files changed, diff stats (or "Full project review").
+Run `git rev-parse --short HEAD` and include the result as `**Commit:**` in this section.
 
 ### 2. Project Assessment
 

@@ -43,6 +43,10 @@ Check the project's virtual environment for required security tools:
 
 4. If ruff is present but `"B"` is not in select, note as LOW finding (bugbear rules recommended but not security-critical).
 
+### Execution Notes
+
+**Tool exit codes:** ruff, bandit, and pip-audit exit with code 1 when findings are present (normal behavior). Do NOT run these tools in parallel within the same batch — one exit code 1 will cancel all sibling calls. Run each scanner as a separate sequential tool call instead.
+
 ### Phase 2: Ruff Scan (Primary)
 
 Run ruff with security-relevant rule sets:
@@ -201,6 +205,7 @@ Write the report to `.project/reviews/YYYY-MM-DD-security-audit.md` with this st
 **Auditor:** Claude (automated)
 **Standard:** standards/security.md
 **Classification:** sensitive-data | standard | undeclared
+**Commit:** <short-sha from `git rev-parse --short HEAD`>
 
 ## Tooling Status
 
@@ -272,17 +277,9 @@ Each finding:
 [2-4 sentence summary highlighting the most important findings and overall risk level]
 ```
 
-### Phase 8: Offer Remediation
+### Phase 8: Generate Remediation Plan
 
-After presenting the report, display:
-
-```
-Would you like me to generate a remediation plan?
-```
-
-**Do NOT begin any remediation work.** Wait for explicit approval.
-
-If approved, produce `.project/plans/security-remediation-plan.md` with:
+After presenting the report, immediately generate `.project/plans/security-remediation-plan.md` with:
 
 1. Changes ordered by severity (CRITICAL first, then HIGH, MEDIUM, LOW)
 2. Related changes grouped (e.g., all input validation fixes together)
@@ -301,3 +298,11 @@ If approved, produce `.project/plans/security-remediation-plan.md` with:
 - **No false confidence.** If a scan was skipped (tool not installed), say so clearly — don't claim the project is clean
 - **Deduplicate.** Ruff and bandit overlap significantly — present unified findings, not duplicate noise
 - **OWASP tags required.** Every finding must have an OWASP category for consistent cross-project reporting
+
+## Final Output
+
+After the remediation plan is written, end with:
+
+```
+next: run /observability-audit
+```
