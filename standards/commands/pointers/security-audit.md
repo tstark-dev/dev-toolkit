@@ -99,6 +99,8 @@ Run dependency vulnerability scanning:
 
 If pip-audit is not installed, skip this phase and note it in the report.
 
+**Skipped packages:** pip-audit only checks PyPI. Local/private packages (e.g., `fbnapps-logging`) will show as "Dependency not found on PyPI and could not be audited." This is expected — note the skip in raw output but do NOT flag it as a finding. These packages are audited separately at their source.
+
 ### Phase 5: Dump Raw Findings
 
 **Before any triage**, print all raw scanner output to the conversation so the user can see exactly what the tools reported. Format as:
