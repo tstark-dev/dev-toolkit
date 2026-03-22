@@ -81,15 +81,16 @@ my-project/
 │   │       ├── plan.md
 │   │       ├── todo.md
 │   │       └── status     # discovered | planned | in_progress | complete
-│   ├── plans/             # Legacy implementation plans
+│   ├── audits/            # Current audit output (archived after /resolve-audits)
+│   ├── plans/             # Legacy (nothing writes here anymore)
 │   └── archive/           # Historical records
 │       ├── sessions/      # Slim session summaries
 │       ├── contexts/      # Full context tapes
-│       ├── plans/         # Completed plans
+│       ├── plans/         # Legacy archived plans
 │       ├── discoveries/   # Archived discoveries (legacy)
 │       ├── features/      # Archived feature bundles
-│       ├── reviews/       # Code review reports
-│       ├── audits/        # Audit reports
+│       ├── reviews/       # Legacy archived reviews
+│       ├── audits/        # Archived audit sets (YYYY-MM-DD/ dirs)
 │       └── ideas/         # Captured ideas
 ├── .claude/
 │   ├── commands/         # Pointer files to standards
