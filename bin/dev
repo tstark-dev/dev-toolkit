@@ -213,22 +213,17 @@ cmd_upgrade() {
 
     log_info "Upgrading project: $project_name"
 
-    # --- Step 2: Create missing directories ---
-    local required_dirs=(
-        ".project/plans"
-        ".project/features"
-        ".project/ideas"
-        ".project/archive/sessions"
-        ".project/archive/contexts"
-        ".project/archive/plans"
-        ".project/archive/discoveries"
-        ".project/archive/features"
-        ".project/archive/reviews"
-        ".project/archive/audits"
-        ".project/archive/ideas"
-        ".claude/commands"
-        ".claude/hooks"
-        ".claude/templates"
+    # --- Step 2: Create missing directories (read from project-structure.yaml) ---
+    local structure_yaml="$TOOLKIT_DIR/standards/project-structure.yaml"
+    if [[ ! -f "$structure_yaml" ]]; then
+        log_error "Missing $structure_yaml"
+        exit 1
+    fi
+
+    local required_dirs=()
+    mapfile -t required_dirs < <(
+        sed -n '/^  required:/,/^  [a-z]/p' "$structure_yaml" |
+        grep '^\s*-' | sed 's/^\s*- //' | sed 's/\s*#.*//'
     )
 
     for dir in "${required_dirs[@]}"; do
@@ -250,27 +245,79 @@ cmd_upgrade() {
         local old_dir=".project/${entry%%:*}"
         local new_dir=".project/${entry##*:}"
 
-        if [[ -d "$old_dir" ]]; then
-            if [[ -n "$(ls -A "$old_dir" 2>/dev/null)" ]]; then
-                mkdir -p "$new_dir"
-                mv "$old_dir"/*.md "$new_dir/" 2>/dev/null || true
-                mv "$old_dir"/*.yaml "$new_dir/" 2>/dev/null || true
-                log_success "Migrated $old_dir/ → $new_dir/"
-                ((changes++)) || true
-            fi
-            rmdir "$old_dir" 2>/dev/null && log_success "Removed empty $old_dir" || log_warn "$old_dir has remaining contents — review manually"
+        if [[ -d "$old_dir" ]] && [[ -n "$(ls -A "$old_dir" 2>/dev/null)" ]]; then
+            mkdir -p "$new_dir"
+            mv "$old_dir"/*.md "$new_dir/" 2>/dev/null || true
+            mv "$old_dir"/*.yaml "$new_dir/" 2>/dev/null || true
+            log_success "Migrated $old_dir/ → $new_dir/"
+            ((changes++)) || true
         fi
     done
 
     # Handle .project/checkpoints (very old, no migration target)
-    if [[ -d ".project/checkpoints" ]]; then
-        if [[ -z "$(ls -A .project/checkpoints 2>/dev/null)" ]]; then
-            rmdir ".project/checkpoints"
-            log_success "Removed empty .project/checkpoints"
-            ((changes++)) || true
-        else
-            log_warn ".project/checkpoints has contents — review manually"
-        fi
+    if [[ -d ".project/checkpoints" ]] && [[ -n "$(ls -A .project/checkpoints 2>/dev/null)" ]]; then
+        log_warn ".project/checkpoints has contents — review manually"
+    fi
+
+    # --- Step 3b: Migrate audit artifacts to .project/audits/ ---
+    if [[ -d ".project/reviews" ]]; then
+        for f in .project/reviews/*audit*.md .project/reviews/*security*.md .project/reviews/*observability*.md .project/reviews/*logging*.md; do
+            if [[ -f "$f" ]]; then
+                mkdir -p ".project/audits"
+                local base
+                base=$(basename "$f")
+                local new_name
+                case "$base" in
+                    *security-audit*) new_name="security.md" ;;
+                    *observability-audit*) new_name="observability.md" ;;
+                    *logging-coverage-audit*) new_name="logging-coverage.md" ;;
+                    *) new_name="$base" ;;
+                esac
+                if [[ ! -f ".project/audits/$new_name" ]]; then
+                    mv "$f" ".project/audits/$new_name"
+                    log_success "Migrated $base → .project/audits/$new_name"
+                    ((changes++)) || true
+                fi
+            fi
+        done
+    fi
+
+    # Migrate code review files
+    if [[ -d ".project/reviews" ]]; then
+        for f in .project/reviews/*review*.md; do
+            if [[ -f "$f" ]]; then
+                mkdir -p ".project/audits"
+                if [[ ! -f ".project/audits/code-review.md" ]]; then
+                    mv "$f" ".project/audits/code-review.md"
+                    log_success "Migrated $(basename "$f") → .project/audits/code-review.md"
+                    ((changes++)) || true
+                fi
+            fi
+        done
+    fi
+
+    # Migrate remediation plans
+    if [[ -d ".project/plans" ]]; then
+        for f in .project/plans/*remediation*.md; do
+            if [[ -f "$f" ]]; then
+                mkdir -p ".project/audits"
+                local base
+                base=$(basename "$f")
+                local new_name
+                case "$base" in
+                    *security*) new_name="security.md" ;;
+                    *observability*) new_name="observability.md" ;;
+                    *logging*) new_name="logging-coverage.md" ;;
+                    *code-review*) new_name="code-review.md" ;;
+                    *) new_name="$base" ;;
+                esac
+                if [[ ! -f ".project/audits/$new_name" ]]; then
+                    mv "$f" ".project/audits/$new_name"
+                    log_success "Migrated $base → .project/audits/$new_name"
+                    ((changes++)) || true
+                fi
+            fi
+        done
     fi
 
     # --- Step 4: Clean deprecated files ---

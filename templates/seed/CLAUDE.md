@@ -11,7 +11,12 @@
 - `/checkpoint` - Archive conversation and create summary for continuity
 - `/checkpoint-resume` - Finish an interrupted checkpoint from a fresh session
 - `/code-review` - Comprehensive code review against discovery and standards
-- `/ideas` - Capture, list, and promote ideas
+- `/security-audit` - Security audit with static analysis + Claude triage
+- `/observability-audit` - Audit project observability against the standard
+- `/logging-coverage-audit` - Qualitative audit of logging coverage and level discipline
+- `/resolve-audits` - Consolidate remediation plans, execute fixes, archive
+- `/idea` - Capture an idea with full context
+- `/project-status` - Read-only project status dashboard
 - `/frontend` - Enter frontend implementation mode (UX-first)
 - `/upgrade-toolkit` - Update project to current dev-toolkit standards
 
@@ -32,5 +37,6 @@
 - `.project/project.yaml` - Project metadata
 - `.project/features/<slug>/` - Active feature bundles (discovery.md, plan.md, todo.md, status)
 - `.project/ideas/` - Captured ideas (pre-discovery)
-- `.project/plans/` - Legacy implementation plans
-- `.project/archive/` - Historical records (sessions, contexts, features, discoveries, reviews, plans, ideas)
+- `.project/audits/` - Current audit output (security, observability, logging-coverage, code-review, upgrade)
+- `.project/plans/` - Legacy (no longer written to by audit commands)
+- `.project/archive/` - Historical records (sessions, contexts, features, audits, discoveries, reviews, plans, ideas)
