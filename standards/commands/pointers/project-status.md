@@ -32,24 +32,25 @@ Read `.project/features/*/status` for each feature directory:
 
 ### 3. Audits
 
-For each of the four audit types (code-review, security, observability, logging-coverage):
+For each of the five audit types (code-review, security, observability, logging-coverage, upgrade):
 
-**Find the latest report:**
-- Look in `.project/reviews/` for files matching the audit's filename pattern (e.g., `*-review.md`, `*-security-audit.md`, `*-observability-audit.md`, `*-logging-coverage-audit.md`)
-- Sort by date prefix to find the most recent
+**Find the latest audit plan:**
+- **Primary:** Look in `.project/audits/` for the matching file (`code-review.md`, `security.md`, `observability.md`, `logging-coverage.md`, `upgrade.md`)
+- **Legacy fallback:** If not found in `.project/audits/`, check `.project/reviews/` for old-format files (`*-review.md`, `*-security-audit.md`, `*-observability-audit.md`, `*-logging-coverage-audit.md`)
 
 **Determine freshness:**
-1. Extract the `**Commit:**` SHA from the report header
+1. Extract the `**Commit:**` SHA from the file header
 2. If no `**Commit:**` field exists, treat the audit as "stale (no commit stamp)"
 3. Run `git diff --name-only <audit-sha> HEAD` — if the diff is empty or all changed files start with `.project/`, the audit is **current**; otherwise it is **stale**
 4. Count the number of commits between the audit SHA and HEAD: `git rev-list --count <audit-sha>..HEAD`
 5. Also check `git status --porcelain` — if any non-`.project/` files have uncommitted changes, ALL audits are **stale**
 
 **Extract verdict:**
-- Code review: `**Grade:**` value
-- Security audit: `**Security posture:**` value
-- Observability audit: `**Compliance:**` value
-- Logging coverage audit: `**Coverage:**` value
+- Code review: `**Assessment:**` value (Grade A-F)
+- Security audit: `**Assessment:**` value
+- Observability audit: `**Assessment:**` value
+- Logging coverage audit: `**Assessment:**` value
+- Upgrade audit: `**Assessment:**` value
 
 **Display format per audit:**
 - Current: `current (<sha>) <Verdict-field>: <value>`
@@ -72,9 +73,10 @@ Print directly to the conversation (no file created):
 
 **Audits:**
   code-review: current (b3e0aa0) Grade: B
-  observability: stale — 2 commits behind — Compliance: Partial
-  security: never run
-  logging: stale (no commit stamp) — Coverage: Good — 2026-03-15
+  security: stale — 2 commits behind — Needs Improvement
+  observability: never run
+  logging: stale (no commit stamp) — Good — 2026-03-15
+  upgrade: current (b3e0aa0) Current
 ```
 
 ## Constraints

@@ -108,89 +108,52 @@ Catalog all structured fields used in log statements across the project:
 2. **Unknown fields → context:** Fields that will be pushed to the `context` sub-dict by schema enforcement. List each with approximate frequency count
 3. **Promotion candidates:** Unknown fields used 5+ times across the codebase that may warrant adding to the schema
 
-### Phase 5: Present the Report
+### Phase 5: Present Report (Conversation Only)
 
-Write the report to `.project/reviews/YYYY-MM-DD-observability-audit.md` with this structure:
+Display the full report **in the conversation** — do NOT write it to disk. Include:
+
+- Project info (tier, library, extras)
+- Compliance summary table (all checks with status and notes)
+- Findings by severity (CRITICAL/HIGH/MEDIUM/LOW) with each finding showing: location, issue, standard ref, fix recommendation
+- Field usage report (known fields, unknown fields → context, promotion candidates)
+- Overall assessment (compliance + tier correctness + summary)
+
+This is the detailed investigative view. The user sees everything here. Only the actionable remediation items persist to disk (Phase 6).
+
+### Phase 6: Write Audit Plan
+
+Create `.project/audits/` if it doesn't exist, then write `.project/audits/observability.md`:
 
 ```markdown
 # Observability Audit: <project-name>
 
 **Date:** YYYY-MM-DD
-**Auditor:** Claude (automated)
-**Standard:** standards/observability.md
-**Commit:** <short-sha from `git rev-parse --short HEAD`>
+**Commit:** <short-sha>
+**Assessment:** Compliant | Partial | Non-compliant
+**Findings:** N critical, N high, N medium, N low
 
-## Project Info
-
-**Declared Tier:** standard | traced | undeclared
-**Library:** fbnapps-logging installed | not installed
-**Extras:** bare | trace-ready | traced | n/a
-
-## Compliance Summary
-
-| Check | Status | Notes |
-|-------|--------|-------|
-| fbnapps-logging installed | ✅ / ❌ | |
-| Single configure call at startup | ✅ / ❌ | file:line |
-| All loggers via get_logger() | ✅ / ⚠️ / ❌ | N violations found |
-| No f-string log messages | ✅ / ⚠️ / ❌ | N violations found |
-| No print() logging | ✅ / ⚠️ / ❌ | N violations found |
-| No direct structlog.configure() | ✅ / ❌ | |
-| Pydantic log schema model exists | ✅ / ❌ | file:path or MISSING |
-| All context fields declared in model | ✅ / ⚠️ / ❌ | N undeclared fields |
-| Log statements use model_dump() | ✅ / ⚠️ / ❌ | N hand-constructed dicts |
-| Tier declared in project.yaml | ✅ / ❌ | |
-| No PII/secrets in logs | ✅ / ⚠️ / ❌ | |
-| Context fields use namespaced pattern | ✅ / ⚠️ / ❌ / n/a | N flat context fields found |
-| Alloy pipeline config exists | ✅ / ❌ / n/a | Pipeline present for service namespace |
-| Alloy pipeline matches log structure | ✅ / ⚠️ / ❌ / n/a | N mismatches found |
-| [Traced] configure_observability() used | ✅ / ❌ / n/a | |
-| [Traced] Custom spans present | ✅ / ⚠️ / ❌ / n/a | |
-| [Traced] OTEL env vars configured | ✅ / ❌ / n/a | |
-| [Traced] Context propagation | ✅ / ❌ / n/a | |
-
-## Findings
+## Remediation
 
 ### CRITICAL
-[findings — security violations, PII in logs]
+- [ ] [CRITICAL] Description — `file:line` — standard ref — fix guidance
+- [ ] ...
 
 ### HIGH
-[findings — missing library, no configure call, direct structlog.configure()]
+- [ ] [HIGH] Description — `file:line` — standard ref — fix guidance
+- [ ] ...
 
 ### MEDIUM
-[findings — f-string messages, print() logging, missing tier declaration]
+- [ ] [MEDIUM] Description — `file:line` — fix guidance
+- [ ] ...
 
 ### LOW
-[findings — field naming suggestions, minor hygiene]
-
-Each finding:
-- **Location:** file:line
-- **Issue:** what's wrong
-- **Standard ref:** which section of observability.md this violates
-- **Fix:** specific recommendation
-
-## Field Usage Report
-
-**Known fields used:** [list]
-**Unknown fields (→ context):** [list with frequency counts]
-**Promotion candidates:** [fields used 5+ times worth adding to schema]
-
-## Overall Assessment
-
-**Compliance:** Compliant | Partial | Non-compliant
-**Tier correctness:** Correct | Mismatch suspected | Undeclared
-[1-3 sentence summary]
+- [ ] [LOW] Description — `file:line` — fix guidance
+- [ ] ...
 ```
 
-### Phase 6: Generate Remediation Plan
+Each checklist item must be self-contained: what's wrong, where, and how to fix it. Group related changes together (e.g., all "replace print with logger" changes in one group). Flag items as **[breaking]** if they change log output format or **[high-effort]** if they touch many files.
 
-After presenting the report, immediately generate `.project/plans/observability-remediation-plan.md` with:
-
-1. Changes ordered by priority (CRITICAL first, then HIGH, MEDIUM, LOW)
-2. Related changes grouped together (e.g., all "replace print with logger" changes in one group)
-3. Concrete, actionable steps — specific files, specific lines, specific code changes
-4. Effort flags: mark any change as **[breaking]** if it changes log output format, or **[high-effort]** if it touches many files
-5. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
+If the audit found zero actionable findings, still write the file with an empty Remediation section — the summary header records that the audit ran.
 
 ## Constraints
 
@@ -202,7 +165,7 @@ After presenting the report, immediately generate `.project/plans/observability-
 
 ## Final Output
 
-After the remediation plan is written, end with:
+After the audit plan is written, end with:
 
 ```
 next: run /logging-coverage-audit

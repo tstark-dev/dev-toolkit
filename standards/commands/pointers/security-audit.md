@@ -194,99 +194,54 @@ Run these additional checks that tools don't cover:
    - `yaml.load()` without `SafeLoader`
    - `pickle.loads()` on any input
 
-### Phase 7: Present Report
+### Phase 7: Present Report (Conversation Only)
 
-Write the report to `.project/reviews/YYYY-MM-DD-security-audit.md` with this structure:
+Display the full report **in the conversation** — do NOT write it to disk. Include:
+
+- Tooling status table (tool | status | version)
+- Scan summary (scanner | raw findings | after triage)
+- Findings by severity (CRITICAL/HIGH/MEDIUM/LOW) with each finding showing: ID, OWASP category, location, issue, code context, standard ref, fix recommendation, false positive status
+- False positives (suppressed) with explanations
+- Dependency CVEs table
+- .gitignore coverage table
+- Overall assessment (security posture + classification correctness + summary)
+
+This is the detailed investigative view. The user sees everything here. Only the actionable remediation items persist to disk (Phase 8).
+
+### Phase 8: Write Audit Plan
+
+Create `.project/audits/` if it doesn't exist, then write `.project/audits/security.md`:
 
 ```markdown
 # Security Audit: <project-name>
 
 **Date:** YYYY-MM-DD
-**Auditor:** Claude (automated)
-**Standard:** standards/security.md
-**Classification:** sensitive-data | standard | undeclared
-**Commit:** <short-sha from `git rev-parse --short HEAD`>
+**Commit:** <short-sha>
+**Assessment:** Strong | Adequate | Needs Improvement | Critical Issues
+**Findings:** N critical, N high, N medium, N low | N false positives suppressed
 
-## Tooling Status
-
-| Tool | Status | Notes |
-|------|--------|-------|
-| ruff (B,S rules) | ✅ Installed / ❌ Missing / ⚠️ S rules not configured | version |
-| bandit | ✅ Installed / ❌ Missing | version |
-| pip-audit | ✅ Installed / ❌ Missing | version |
-| mypy | ✅ Installed / ❌ Missing | version |
-
-## Scan Summary
-
-| Scanner | Findings | After Triage |
-|---------|----------|--------------|
-| ruff (B,S) | N raw | N after dedup/FP filter |
-| bandit | N raw | N unique (not in ruff) |
-| pip-audit | N vulnerabilities | N after escalation |
-| Manual checks | — | N findings |
-| **Total** | | **N actionable findings** |
-
-## Findings by Severity
+## Remediation
 
 ### CRITICAL
-[findings — hardcoded secrets, SQL injection, command injection, RCE vectors]
+- [ ] [CRITICAL] Description — `file:line` — OWASP: category — fix guidance
+- [ ] ...
 
 ### HIGH
-[findings — .env in git, no input validation, unsafe deserialization, TLS disabled]
+- [ ] [HIGH] Description — `file:line` — OWASP: category — fix guidance
+- [ ] ...
 
 ### MEDIUM
-[findings — broad exception handlers, missing rate limiting, verbose errors]
+- [ ] [MEDIUM] Description — `file:line` — fix guidance
+- [ ] ...
 
 ### LOW
-[findings — unused dependencies, missing security headers, minor hygiene]
-
-Each finding:
-- **ID:** TOOL-RULE (e.g., RUFF-S105, BANDIT-B603, MANUAL-001)
-- **OWASP:** Category ID and name
-- **Location:** file:line
-- **Issue:** what's wrong
-- **Context:** relevant code snippet (2-3 lines)
-- **Standard ref:** which section of security.md this violates
-- **Fix:** specific recommendation
-- **False positive?:** No / Yes (explanation)
-
-### False Positives (Suppressed)
-
-[List findings marked as false positive with explanations — transparency for review]
-
-## Dependency CVEs
-
-| Package | Installed | Fixed In | CVE | Severity | Escalated? |
-|---------|-----------|----------|-----|----------|------------|
-| ... | ... | ... | ... | ... | ... |
-
-## .gitignore Coverage
-
-| Pattern | Present | Required |
-|---------|---------|----------|
-| `.env` | ✅ / ❌ | Yes |
-| `*.pem` | ✅ / ❌ | Yes |
-| `*.key` | ✅ / ❌ | Yes |
-| `credentials.json` | ✅ / ❌ | Yes |
-| `token.json` | ✅ / ❌ | Yes |
-
-## Overall Assessment
-
-**Security posture:** Strong | Adequate | Needs Improvement | Critical Issues
-**Classification correctness:** Correct | Mismatch suspected | Undeclared
-[2-4 sentence summary highlighting the most important findings and overall risk level]
+- [ ] [LOW] Description — `file:line` — fix guidance
+- [ ] ...
 ```
 
-### Phase 8: Generate Remediation Plan
+Each checklist item must be self-contained: what's wrong, where, and how to fix it. Group related changes (e.g., all input validation fixes together). Flag items as **[breaking]** if they change API behavior or **[high-effort]** if they touch many files. Put tool configuration fixes first (quick wins), then code changes.
 
-After presenting the report, immediately generate `.project/plans/security-remediation-plan.md` with:
-
-1. Changes ordered by severity (CRITICAL first, then HIGH, MEDIUM, LOW)
-2. Related changes grouped (e.g., all input validation fixes together)
-3. Concrete, actionable steps — specific files, specific lines, specific code changes
-4. Effort flags: **[breaking]** if it changes API behavior, **[high-effort]** if it touches many files
-5. Tool configuration fixes first (quick wins), then code changes
-6. A remediation checklist using markdown checkboxes (`- [ ]` unchecked, `- [x]` done), one checkbox per discrete fix — parseable by `/ship-it`
+If the audit found zero actionable findings (all clean or all false positives), still write the file with an empty Remediation section — the summary header records that the audit ran.
 
 ## Constraints
 
@@ -301,7 +256,7 @@ After presenting the report, immediately generate `.project/plans/security-remed
 
 ## Final Output
 
-After the remediation plan is written, end with:
+After the audit plan is written, end with:
 
 ```
 next: run /observability-audit

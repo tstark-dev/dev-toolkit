@@ -149,41 +149,50 @@ For each unknown directory (not in required or deprecated lists):
 
 Do not auto-remove. These may be intentional.
 
-### Phase 3: Report
+### Phase 3: Present Report (Conversation Only)
 
-Present a combined report:
+Display the full upgrade report **in the conversation** — do NOT write the detailed report to disk. Include:
 
+- Structural changes from `dev upgrade` (summary of what was created/migrated)
+- Deploy script conformance status + gaps
+- Observability compliance status + gaps
+- Testing compliance status + gaps
+- Project YAML suggested edits
+- CLAUDE.md suggested updates
+- Non-standard directories found
+
+### Phase 4: Write Audit Plan
+
+If Phase 2 produced any findings, create `.project/audits/` if it doesn't exist, then write `.project/audits/upgrade.md`:
+
+```markdown
+# Upgrade Audit: <project-name>
+
+**Date:** YYYY-MM-DD
+**Commit:** <short-sha>
+**Assessment:** Current | Needs Updates | Significant Gaps
+**Findings:** N high, N medium, N low
+
+## Remediation
+
+### HIGH
+- [ ] [HIGH] Description — fix guidance
+- [ ] ...
+
+### MEDIUM
+- [ ] [MEDIUM] Description — fix guidance
+- [ ] ...
+
+### LOW
+- [ ] [LOW] Description — fix guidance
+- [ ] ...
 ```
-## Upgrade Report: <project-name>
 
-### Structural (dev upgrade)
-[paste dev upgrade output summary]
+Each checklist item must be self-contained: what's wrong and how to fix it. Group related changes together. Flag items as **[breaking]** if they change behavior or **[high-effort]** if they touch many files.
 
-### Deploy Script
-[conformance status + gaps]
+If Phase 2 found zero issues (fully compliant), do NOT create the file — no audit plan means nothing to remediate.
 
-### Observability
-[compliance status + gaps]
-
-### Testing
-[compliance status + gaps]
-
-### Project YAML
-[suggested edits, if any]
-
-### CLAUDE.md
-[suggested updates, if any]
-
-### Non-Standard Directories
-[list, if any]
-
-### Recommended Actions
-1. [highest priority fix]
-2. [next fix]
-...
-```
-
-Ask user which suggestions to apply before making any changes.
+Do NOT ask the user which suggestions to apply. The findings go into the audit plan for `/resolve-audits` to handle.
 
 ---
 
