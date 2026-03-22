@@ -160,17 +160,9 @@ Each finding:
 | MEDIUM | Significant paths with no logging; debug detail at info level |
 | LOW | Over-logging at info; missing debug in complex logic; minor pairing gaps |
 
-### Phase 4: Offer Remediation
+### Phase 4: Generate Remediation Plan
 
-After presenting the report, display:
-
-```
-Would you like me to generate a remediation plan?
-```
-
-**Do NOT begin any remediation work.** Wait for explicit approval.
-
-If approved, produce `.project/plans/logging-coverage-remediation-plan.md` with:
+After presenting the report, immediately generate `.project/plans/logging-coverage-remediation-plan.md` with:
 
 1. Changes ordered by priority (CRITICAL first, then HIGH, MEDIUM, LOW)
 2. Related changes grouped together (e.g., all "add error logging to except blocks" in one group)
@@ -188,3 +180,11 @@ If approved, produce `.project/plans/logging-coverage-remediation-plan.md` with:
 - **No overlap with observability-audit.** Library configuration, f-string syntax, field schema compliance, logger initialization patterns, and Alloy pipeline coverage are all out of scope. This audit cares about *what* is logged and *at what level*, not *how* the logging library is set up or whether the ingestion pipeline extracts the fields correctly. Alloy pipeline checks belong to `/observability-audit`
 - **Namespaced context pattern.** When recommending new log statements that include app-specific fields, follow the namespaced context pattern defined in `standards/structured-logging-schema.md`. App-specific fields must be passed as a dict under the app's namespace key (e.g., `finsync={"status": "ok"}`), not as flat kwargs. This ensures the fields are extractable by the Alloy ingestion pipeline as structured metadata
 - **Pydantic log schema model is MANDATORY.** Before analyzing coverage, check whether the project has a Pydantic model defining its context field schema (look in `<app>/log_schema.py`, `<app>/models/log_schema.py`, or grep for a BaseModel subclass with "Log" in the name). If NO model exists, add a **HIGH** severity finding at the top of the report: the app is logging context fields with no schema validation. All recommended log statements that include context fields MUST reference the model — recommend adding fields to the model first, then using `.model_dump()` in the log call. Do not recommend hand-constructed dicts. See `standards/structured-logging-schema.md` for the full Pydantic model specification
+
+## Final Output
+
+After the remediation plan is written, end with:
+
+```
+next: run /resolve-audits
+```

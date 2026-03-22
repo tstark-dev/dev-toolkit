@@ -182,17 +182,9 @@ Each finding:
 [1-3 sentence summary]
 ```
 
-### Phase 6: Offer Remediation
+### Phase 6: Generate Remediation Plan
 
-After presenting the report, display:
-
-```
-Would you like me to generate a remediation plan?
-```
-
-**Do NOT begin any remediation work.** Wait for explicit approval.
-
-If approved, produce `.project/plans/observability-remediation-plan.md` with:
+After presenting the report, immediately generate `.project/plans/observability-remediation-plan.md` with:
 
 1. Changes ordered by priority (CRITICAL first, then HIGH, MEDIUM, LOW)
 2. Related changes grouped together (e.g., all "replace print with logger" changes in one group)
@@ -207,3 +199,11 @@ If approved, produce `.project/plans/observability-remediation-plan.md` with:
 - **Be exhaustive.** Surface partial compliance — a project using `get_logger()` in 8 of 10 modules is ⚠️ Partial, not ✅ Compliant
 - **File and line references required.** Every finding must point to a specific location. "Some files use print()" is not acceptable — list them
 - **No false positives on print().** CLI output, user-facing messages, and script output are exempt per the standard. Only flag `print()` that is clearly being used for logging/debugging
+
+## Final Output
+
+After the remediation plan is written, end with:
+
+```
+next: run /logging-coverage-audit
+```

@@ -50,6 +50,7 @@ Dev-toolkit uses these slash commands (defined in `standards/commands/`):
 - `/logging-coverage-audit` - Qualitative audit of logging coverage and level discipline
 - `/observability-audit` - Audit project observability against the standard
 - `/security-audit` - Security audit with static analysis + Claude triage
+- `/resolve-audits` - Consolidate remediation plans, execute fixes, archive consumed audits
 
 
 ---
