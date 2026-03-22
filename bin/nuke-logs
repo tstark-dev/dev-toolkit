@@ -1,0 +1,16 @@
+if [[ -f "./deploy" && -x "./deploy" ]]; then
+    docker stop alloy loki
+    sudo find /srv/homelab/monitoring/loki/data -type f -delete
+    docker start loki alloy
+    ./deploy prod
+
+    container="${PWD##*/}"
+    if docker ps --format '{{.Names}}' | grep -q "^${container}$"; then
+        docker logs -f "$container"
+    else
+        echo "No running container named '${container}' found — skipping log tail"
+    fi
+else
+    echo "No executable 'deploy' found in $(pwd) — run this from a project directory"
+    exit 1
+fi

@@ -236,6 +236,8 @@ Produces:
 
 These nested fields become `context.finsync.catfood` and `context.finsync.dogfood` in the log body. When declared in the app's Alloy ingestion pipeline, they are extracted as structured metadata and become directly queryable in Grafana without `| json` parsing. See homelab architecture docs for pipeline configuration.
 
+**Alloy pipeline requirement:** Every service that logs namespaced context fields MUST have a corresponding Alloy pipeline config in the monitoring stack (`/srv/homelab/monitoring/data/alloy/config.alloy`) declaring `stage.json` extractions for those fields. Without the pipeline config, namespaced fields are written to the log body but never extracted as structured metadata — they exist but are not queryable without `| json` parsing, defeating the purpose of the namespaced pattern. A missing Alloy pipeline config for a service using namespaced context fields is a **MEDIUM** severity finding in observability audits.
+
 ---
 
 ## Log Levels

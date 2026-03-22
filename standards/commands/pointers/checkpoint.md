@@ -158,6 +158,8 @@ If you cannot get under 400 without losing critical knowledge, note this in the 
 
 Remove `.project/.checkpoint_state`. Its absence means checkpoint completed successfully.
 
+> **Use the relative path:** `rm .project/.checkpoint_state` — the existing permission rule allows this exact command but will block absolute paths, preventing one project's session from deleting another project's state file.
+
 ### 7. Display Budget Report
 
 Show the checkpoint completion banner with memory budget info:
