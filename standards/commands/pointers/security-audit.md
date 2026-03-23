@@ -16,7 +16,26 @@ No arguments. Always audits the current project.
 
 ## Prompt
 
-### Phase 0: Load the Standard
+### Phase 0: Check Prior Audit History
+
+Before scanning any code, check `.project/archive/audits/` for recent prior audit cycles:
+
+1. Find the most recent archived directory (e.g., `.project/archive/audits/2026-03-22/`)
+2. If it contains `security.md`, read it
+3. Catalog all checked-off items (`- [x]`) — these are resolved findings from the prior cycle
+4. **Do not re-flag resolved findings** unless you can demonstrate a genuine regression:
+   - The fix was reverted (code changed back to the problematic state)
+   - The fix was incorrect (the vulnerability/issue still exists despite the change)
+   - A new change reintroduced the same pattern in a different location
+5. If no prior audits exist, proceed normally
+
+6. **Code review check:** If `.project/audits/code-review.md` does not exist, warn:
+   ```
+   ⚠️ No current code review found. Continue without code review?
+   ```
+   Wait for confirmation. If the user declines, stop — they should run `/code-review` first. If they confirm, proceed normally.
+
+### Phase 1: Load the Standard
 
 Read and internalize the security standard before touching any project code:
 
@@ -24,7 +43,7 @@ Read and internalize the security standard before touching any project code:
 
 This is the **sole authority** for what compliance means. Do not invent checks beyond what this document specifies.
 
-### Phase 1: Tooling Presence Check
+### Phase 2: Tooling Presence Check
 
 Check the project's virtual environment for required security tools:
 
@@ -47,7 +66,7 @@ Check the project's virtual environment for required security tools:
 
 **Tool exit codes:** ruff, bandit, and pip-audit exit with code 1 when findings are present (normal behavior). Do NOT run these tools in parallel within the same batch — one exit code 1 will cancel all sibling calls. Run each scanner as a separate sequential tool call instead.
 
-### Phase 2: Ruff Scan (Primary)
+### Phase 3: Ruff Scan (Primary)
 
 Run ruff with security-relevant rule sets:
 
@@ -59,11 +78,11 @@ Run ruff with security-relevant rule sets:
 - Parse each finding: rule code, file, line, column, message
 - `S` rules map to bandit equivalents (e.g., S101 = assert usage, S105 = hardcoded password)
 - `B` rules catch common bug patterns that have security implications
-- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
+- Hold findings for Phase 6 (raw dump) and Phase 7 (triage)
 
 If ruff is not installed, skip this phase and note it in the report.
 
-### Phase 3: Bandit Scan (Supplementary)
+### Phase 4: Bandit Scan (Supplementary)
 
 Run bandit across the project source:
 
@@ -75,13 +94,13 @@ Where `<src_directories>` are the Python source directories (typically `src/`, `
 
 - Capture the full JSON output
 - Parse each finding: test_id, severity, confidence, file, line, issue_text
-- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
+- Hold findings for Phase 6 (raw dump) and Phase 7 (triage)
 
 If bandit is not installed, skip this phase and note it in the report.
 
 **Bandit config:** If a `.bandit` file or `[tool.bandit]` section exists in `pyproject.toml`, respect its configuration. Note any suppressions in the report.
 
-### Phase 4: pip-audit Scan
+### Phase 5: pip-audit Scan
 
 Run dependency vulnerability scanning:
 
@@ -95,13 +114,13 @@ Run dependency vulnerability scanning:
   - HTTP client libraries (httpx, requests, aiohttp) → escalate to HIGH
   - Cryptography libraries (cryptography, PyNaCl) → escalate to HIGH
   - Auth libraries (PyJWT, python-jose, authlib) → escalate to HIGH
-- Hold findings for Phase 5 (raw dump) and Phase 6 (triage)
+- Hold findings for Phase 6 (raw dump) and Phase 7 (triage)
 
 If pip-audit is not installed, skip this phase and note it in the report.
 
 **Skipped packages:** pip-audit only checks PyPI. Local/private packages (e.g., `fbnapps-logging`) will show as "Dependency not found on PyPI and could not be audited." This is expected — note the skip in raw output but do NOT flag it as a finding. These packages are audited separately at their source.
 
-### Phase 5: Dump Raw Findings
+### Phase 6: Dump Raw Findings
 
 **Before any triage**, print all raw scanner output to the conversation so the user can see exactly what the tools reported. Format as:
 
@@ -127,7 +146,7 @@ If a scanner produced zero findings, print `(none)`. If a scanner was skipped, p
 
 This gives the user the complete picture before triage opinions are applied.
 
-### Phase 6: Claude Triage
+### Phase 7: Claude Triage
 
 This is where you add value beyond what the tools provide. Work through these steps:
 
@@ -196,7 +215,7 @@ Run these additional checks that tools don't cover:
    - `yaml.load()` without `SafeLoader`
    - `pickle.loads()` on any input
 
-### Phase 7: Present Report (Conversation Only)
+### Phase 8: Present Report (Conversation Only)
 
 Display the full report **in the conversation** — do NOT write it to disk. Include:
 
@@ -210,7 +229,7 @@ Display the full report **in the conversation** — do NOT write it to disk. Inc
 
 This is the detailed investigative view. The user sees everything here. Only the actionable remediation items persist to disk (Phase 8).
 
-### Phase 8: Write Audit Plan
+### Phase 9: Write Audit Plan
 
 Create `.project/audits/` if it doesn't exist, then write `.project/audits/security.md`:
 

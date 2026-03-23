@@ -113,6 +113,8 @@ Read every audit plan fully. Build a consolidated execution plan **in conversati
 
 ### Phase 3: Execute
 
+**Do not skip items.** Every item in the approved plan must be attempted. `[high-effort]` and `[breaking]` are ordering hints, not permission to skip. The only valid reason to skip is if an item is **technically impossible** (requires changes in an inaccessible repository, blocked by circular dependency). "This would require writing a lot of code" is never a valid skip reason.
+
 Work through the consolidated plan group by group:
 
 1. **Execute each group** in order. For each item:
@@ -124,9 +126,7 @@ Work through the consolidated plan group by group:
    Group N complete (X/Y items done)
    ```
 
-3. **Execute every item.** Do not skip items because they are `[high-effort]`, `[breaking]`, or seem low-value. Those flags are for **ordering**, not for skipping. The only valid reason to skip an item is if it is **technically impossible** in this context (e.g., requires changes in a different repository that is not accessible). If an item is genuinely impossible, note why and continue — but "this would require writing a lot of code" is never a valid skip reason.
-
-4. **If a fix fails or reveals complications:**
+3. **If a fix fails or reveals complications:**
    - Attempt to fix the complication
    - Only skip if truly blocked (missing access, circular dependency, external system required)
    - Report any skipped items at the end with specific reasons
@@ -135,7 +135,12 @@ Work through the consolidated plan group by group:
    ```bash
    .venv/bin/pytest
    ```
-   **All tests must pass.** There is no concept of "pre-existing" failures — a failed test is a failed test. If any tests fail, investigate and fix them before proceeding to Phase 4. Do not dismiss failures as pre-existing or unrelated.
+   **Test failures are a gate, not a task.** If any tests fail:
+   - Investigate whether the failure was caused by changes made during this execution
+   - If yes: fix it — this is in-scope
+   - If no: **stop execution**. Do not attempt to fix unrelated test failures — they are outside the audit plans' scope. Report the failures, skip to Phase 6, and set status to `blocked` with the reason "test suite failing independent of audit changes"
+
+   The audit cannot be marked `audit-complete` with a failing test suite, regardless of cause.
 
 ### Phase 4: Update In-Place
 
@@ -170,17 +175,33 @@ After execution is complete, go back to each `.project/audits/*.md` file and upd
 
 ### Phase 6: Summary
 
-Present a final summary:
+Assess audit completion status:
 
-```
-## Resolve Audits Complete
+- **Audit-complete** if: zero CRITICAL/HIGH findings across all plans, no items re-flagged from a prior cycle, AND test suite passes
+- **Needs another cycle** if: any CRITICAL/HIGH findings existed (even if now resolved), OR items were re-flagged from a prior cycle (indicates incomplete fixes)
+- **Blocked** if: test suite fails for reasons unrelated to audit changes — include failure details and note that test fixes are out of scope for resolve-audits
 
+Write the summary to `resolve-summary.md` in the same archive directory as the archived plans, then display it in conversation:
+
+```markdown
+# Resolve Summary
+
+**Date:** YYYY-MM-DD
+**Status:** audit-complete | needs another cycle | blocked
 **Executed:** N of M items across K audit plans
-**Skipped:** N items (if any — list reasons)
-**Tests:** passed | failed (details) | no test suite found
-**Archived:** N files to .project/archive/audits/YYYY-MM-DD/
+**Skipped:** N items
+**Tests:** passed (N/N) | failed (details) | no test suite found
 
-The project is ready for fresh audits to verify the fixes.
+## Skipped Items
+[List each skipped item with reason, or "None" if all executed]
+
+## Files Changed
+[List each file modified with 1-line description of what changed]
+
+## Verdict
+[If audit-complete]: Project has converged. No further audit cycles needed.
+[If needs another cycle]: Run fresh audits to verify — CRITICAL/HIGH findings were resolved.
+[If blocked]: Audit changes applied but test suite fails independent of audit work. Resolve test failures before running another audit cycle.
 ```
 
 ## Constraints
@@ -191,3 +212,5 @@ The project is ready for fresh audits to verify the fixes.
 - **Archive everything.** Even partially-resolved plans get archived — skipped items will surface in the next audit cycle.
 - **Preserve git hygiene.** Do not commit during execution. The user decides when to commit.
 - **Skips require justification.** The only valid skip reasons are: requires changes in an inaccessible repository, blocked by a circular dependency, or requires external system access that isn't available. Effort, complexity, and perceived value are never valid skip reasons.
+- **Respect the log schema model.** When adding or modifying log statements, check `log_schema.py` (or equivalent) for the project's Pydantic log schema model. Use the model's context helper or `.model_dump()` for app-specific fields — never flat kwargs. If a field doesn't exist in the model yet, add it first. See `standards/structured-logging-schema.md` for the full pattern.
+- **Tests are a gate.** Run the test suite after execution. If tests fail due to audit changes, fix them — that's in-scope. If tests fail for unrelated reasons, stop and report — do not fix things outside the audit plans' scope. The audit cannot be marked complete with a failing test suite regardless of cause, but resolve-audits is not responsible for pre-existing test debt.

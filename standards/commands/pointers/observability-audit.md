@@ -16,7 +16,20 @@ No arguments. Always audits the current project.
 
 ## Prompt
 
-### Phase 0: Load the Standard
+### Phase 0: Check Prior Audit History
+
+Before scanning any code, check `.project/archive/audits/` for recent prior audit cycles:
+
+1. Find the most recent archived directory (e.g., `.project/archive/audits/2026-03-22/`)
+2. If it contains `observability.md`, read it
+3. Catalog all checked-off items (`- [x]`) — these are resolved findings from the prior cycle
+4. **Do not re-flag resolved findings** unless you can demonstrate a genuine regression:
+   - The fix was reverted (code changed back to the problematic state)
+   - The fix was incorrect (the vulnerability/issue still exists despite the change)
+   - A new change reintroduced the same pattern in a different location
+5. If no prior audits exist, proceed normally
+
+### Phase 1: Load the Standard
 
 Read and internalize the observability standard before touching any project code:
 
@@ -24,7 +37,7 @@ Read and internalize the observability standard before touching any project code
 
 This is the **sole authority** for what compliance means. Do not invent checks beyond what this document specifies.
 
-### Phase 1: Determine Project Tier
+### Phase 2: Determine Project Tier
 
 1. Read `.project/project.yaml` — check for `observability.tier` field
 2. Check dependency files (`requirements.txt`, `pyproject.toml`, `package.json`) for:
@@ -36,7 +49,7 @@ This is the **sole authority** for what compliance means. Do not invent checks b
    - No tier declared → **undeclared** (assume standard, flag the gap)
 4. Check for tier mismatch: if declared as standard but the project makes HTTP calls to other internal services or receives requests as part of a pipeline, flag as potential tier mismatch
 
-### Phase 2: Audit — Standard Tier Checks (all projects)
+### Phase 3: Audit — Standard Tier Checks (all projects)
 
 Run these checks exhaustively across all source files:
 
@@ -49,9 +62,8 @@ Run these checks exhaustively across all source files:
 **Log statement hygiene:**
 - Grep for f-string log messages: patterns like `log.info(f"`, `log.warning(f"`, `log.error(f"`, `log.debug(f"`, `log.critical(f"`
 - Grep for `print()` used for logging (CLI output like help text and user-facing messages are exempt)
-- Check for logging in tight loops (info level inside `for`/`while` blocks)
 - Check for logging full request/response bodies (PII risk)
-- Check for hardcoded log levels instead of environment-driven config
+- Tight-loop logging and log level discipline are covered by `/logging-coverage-audit` — skip here
 
 **Pydantic log schema model (MANDATORY — HIGH severity if missing):**
 - Check for a Pydantic model defining the app's context field schema — look in `<app>/log_schema.py`, `<app>/models/log_schema.py`, or grep for a BaseModel subclass with "Log" in the name
@@ -68,17 +80,15 @@ Run these checks exhaustively across all source files:
 **Namespaced context compliance:**
 - Read `standards/structured-logging-schema.md` for the field schema and namespaced context pattern rules
 - For all fields that will be pushed to `context`, check whether they use the namespaced pattern (app-specific fields nested under an app namespace dict, not flat kwargs)
-- If `/srv/homelab/monitoring/` is not available as a working directory, skip the Alloy cross-reference and note "Alloy pipeline check skipped — monitoring repo not accessible" in the compliance summary
-- If the monitoring repo IS available but the project has NO Alloy pipeline config at all (no `stage.json` extractions referencing this service's namespace in `data/alloy/config.alloy`): flag as **MEDIUM** severity — the service logs namespaced context fields but they are never extracted as structured metadata. Fix: create a pipeline config declaring `stage.json` extractions for the service's namespace key and its context fields. Reference: `standards/observability.md` Namespaced Context Fields section
+- If the project has NO Alloy pipeline config (no `stage.json` extractions referencing this service's namespace in `/srv/homelab/monitoring/data/alloy/config.alloy`): flag as **MEDIUM** severity — the service logs namespaced context fields but they are never extracted as structured metadata. This is the **project's responsibility** to fix, even though the config file lives in the homelab repo. If `/srv/homelab` is an additional working directory, make the change there directly. If not, include the exact `stage.json` extraction config needed in the remediation plan so the user can apply it. Reference: `standards/observability.md` Namespaced Context Fields section
 - If the project has a corresponding Alloy pipeline config, cross-reference the `stage.json` expressions for `context.*` extractions against the actual log output structure — flag any mismatch where Alloy expects nested fields but the project logs them flat
 - Flat context fields are MEDIUM severity — they silently break structured metadata extraction in the ingestion pipeline
 
 **Security:**
-- Check for PII in log statements: passwords, API keys, tokens, secrets, credit card numbers, SSNs, full email addresses
-- Check for unsanitized user input in log messages
-- Check for secrets in error messages being logged
+- PII-in-logs scanning (passwords, API keys, tokens, secrets, etc.) is covered by `/security-audit` — skip here
+- Check for unsanitized user input reaching log messages (structural concern — user input should be passed as structured fields, not interpolated into message strings)
 
-### Phase 3: Audit — Traced Tier Checks (traced projects only)
+### Phase 4: Audit — Traced Tier Checks (traced projects only)
 
 Skip this phase entirely if the project is standard tier. Run these additional checks for traced tier:
 
@@ -100,7 +110,7 @@ Skip this phase entirely if the project is standard tier. Run these additional c
 - Is W3C Trace Context used for inter-service calls?
 - Are outgoing HTTP calls using auto-instrumented clients (httpx/requests)?
 
-### Phase 4: Field Usage Report
+### Phase 5: Field Usage Report
 
 Catalog all structured fields used in log statements across the project:
 
@@ -108,7 +118,7 @@ Catalog all structured fields used in log statements across the project:
 2. **Unknown fields → context:** Fields that will be pushed to the `context` sub-dict by schema enforcement. List each with approximate frequency count
 3. **Promotion candidates:** Unknown fields used 5+ times across the codebase that may warrant adding to the schema
 
-### Phase 5: Present Report (Conversation Only)
+### Phase 6: Present Report (Conversation Only)
 
 Display the full report **in the conversation** — do NOT write it to disk. Include:
 
@@ -120,7 +130,7 @@ Display the full report **in the conversation** — do NOT write it to disk. Inc
 
 This is the detailed investigative view. The user sees everything here. Only the actionable remediation items persist to disk (Phase 6).
 
-### Phase 6: Write Audit Plan
+### Phase 7: Write Audit Plan
 
 Create `.project/audits/` if it doesn't exist, then write `.project/audits/observability.md`:
 

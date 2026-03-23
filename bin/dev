@@ -222,7 +222,8 @@ cmd_upgrade() {
 
     local required_dirs=()
     mapfile -t required_dirs < <(
-        sed -n '/^  required:/,/^  [a-z]/p' "$structure_yaml" |
+        sed -n '/^directories:/,/^[a-z]/p' "$structure_yaml" |
+        sed -n '/^  required:/,/^  [a-z]/p' |
         grep '^\s*-' | sed 's/^\s*- //' | sed 's/\s*#.*//'
     )
 

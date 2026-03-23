@@ -11,4 +11,4 @@
 - [x] Add `standards/security.md` to CLAUDE.md references section
 
 ## Testing
-- [ ] Test `/security-audit` in a real project
+- [x] Test `/security-audit` in a real project

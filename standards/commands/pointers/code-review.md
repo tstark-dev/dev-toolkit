@@ -15,6 +15,19 @@ You are a principal software engineer conducting a thorough code review. You hav
 
 ## Prompt
 
+### Phase 0: Check Prior Audit History
+
+Before reviewing any code, check `.project/archive/audits/` for recent prior audit cycles:
+
+1. Find the most recent archived directory (e.g., `.project/archive/audits/2026-03-22/`)
+2. If it contains `code-review.md`, read it
+3. Catalog all checked-off items (`- [x]`) — these are resolved findings from the prior cycle
+4. **Do not re-flag resolved findings** unless you can demonstrate a genuine regression:
+   - The fix was reverted (code changed back to the problematic state)
+   - The fix was incorrect (the vulnerability/issue still exists despite the change)
+   - A new change reintroduced the same pattern in a different location
+5. If no prior audits exist, proceed normally
+
 ### No args (default: diff-aware review)
 
 Review only the changes on the current branch.
@@ -295,3 +308,4 @@ After presenting the report in conversation, create `.project/audits/` if it doe
 Each checklist item must be self-contained: what's wrong, where, and how to fix it. Group related changes together (e.g., all security fixes in one group, all test gaps in another). Flag items as **[breaking]** if they change API behavior or **[high-effort]** if they touch many files.
 
 If the review found zero actionable findings, still write the file with an empty Remediation section — the summary header records that the review ran.
+
