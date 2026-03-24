@@ -45,7 +45,7 @@ Before scanning any code, check `.project/archive/audits/` for recent prior audi
 
 Scan every source module exhaustively. For each, check the six categories of significant code paths below. Helpers, pure data transformations, simple getters/setters, and type definitions are **exempt** from coverage expectations.
 
-#### Category 1: Error Handlers
+#### Category 1: Error Handlers and Error Response Paths
 
 Every `except` block (or language equivalent) catching non-trivial exceptions should log:
 - `error` level for unexpected failures
@@ -53,6 +53,16 @@ Every `except` block (or language equivalent) catching non-trivial exceptions sh
 - Silent `except` blocks that swallow exceptions are CRITICAL findings
 
 Exempt: `except KeyError` for dict lookups with immediate fallback, `except StopIteration`, and similar control-flow patterns.
+
+**For API archetype projects — trace every error response path, not just `except` blocks:**
+
+The audit must go beyond scanning `except` blocks. Trace every way the application can return a 4xx/5xx response and verify each path produces a structured log entry:
+
+- **Global exception handler:** Does the application register a catch-all handler for unhandled exceptions (e.g., FastAPI `@app.exception_handler(Exception)`)? If not, unhandled errors return framework-default 500 responses with no log entry. **CRITICAL.**
+- **HTTP error handler:** Does the application register a handler for `HTTPException` (or framework equivalent) that logs the rejection? Framework dependencies (auth, validation, rate limiting) raise HTTP errors that bypass route handler code entirely. If these return error responses unlogged, it's a **HIGH** finding.
+- **Trace test:** Pick 2-3 representative error paths (missing auth header, invalid request body, nonexistent route) and trace each from request arrival to response. Does every path produce at least one structured log entry? If any path returns an error response silently, flag it.
+
+This applies to all HTTP frameworks — FastAPI, Flask, Express, etc. The specific mechanism (exception handlers, middleware, error hooks) varies, but the requirement is the same: no error response leaves the service without a log entry.
 
 #### Category 2: External Calls
 
@@ -119,8 +129,8 @@ This is the detailed investigative view. The user sees everything here. Only the
 
 | Severity | Criteria |
 |----------|----------|
-| CRITICAL | Error/exception handlers with no logging at all (silent failures) |
-| HIGH | External calls with no failure logging; start logged but no outcome |
+| CRITICAL | Error/exception handlers with no logging at all (silent failures); missing global exception handler on API services (silent 500s) |
+| HIGH | External calls with no failure logging; start logged but no outcome; framework error responses (4xx from auth/validation) leave the service unlogged |
 | MEDIUM | Significant paths with no logging; debug detail at info level |
 | LOW | Over-logging at info; missing debug in complex logic; minor pairing gaps |
 

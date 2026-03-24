@@ -57,6 +57,7 @@ All projects MUST:
 4. Follow the field schema (see Field Schema section)
 5. Follow anti-patterns rules (see Anti-Patterns section)
 6. Sanitize PII/secrets before logging
+7. Log all error responses — HTTP services must ensure every 4xx/5xx response produces a structured log entry, whether from application code, exception handlers, or framework middleware
 
 ```python
 from fbnapps_logging import configure_logging, get_logger
@@ -268,6 +269,7 @@ Code review will flag these as issues:
 - **Manual trace ID generation** — use OpenTelemetry context, not UUID or random strings
 - **Logging secrets, tokens, or API keys** — even in debug level, even "temporarily"
 - **Inventing custom field names** — use fields from the schema's optional groups; if a field doesn't exist, either use `context` (automatic) or propose it as a schema addition
+- **Relying on framework default error responses without logging** — FastAPI, Flask, Express, etc. return error responses for validation failures, auth rejections, and unhandled exceptions without logging anything. A custom exception handler or middleware must catch these and log them via the structured logger. Every 4xx/5xx that leaves the service must have a corresponding log entry
 
 ---
 

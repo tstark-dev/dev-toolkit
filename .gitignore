@@ -4,17 +4,19 @@ testundeploy/
 # Temporary files
 tmp/
 
-# Project working files (ephemeral)
-.project/archive/sessions/
-.project/archive/contexts/
-.project/archive/discoveries/
-.project/archive/plans/
-.project/archive/reviews/
-.project/archive/audits/
-.project/archive/ideas/
-.project/session.yaml
-.project/status.md
-.project/backlog.md
+# Project working files
+.project/
+
+# Local config
+mcp-config.json
+
+# Secrets and credentials
+.env
+.env.*
+*.key
+*.pem
+credentials.json
+secrets.json
 
 # Python
 __pycache__/
